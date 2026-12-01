@@ -162,7 +162,7 @@
     h += '<button class="btn ghost block" data-act="phAdd">+ Aggiungi fase</button>';
     h += notifySection();
     h += linkSection();
-    h += '<h2>Altro</h2><button class="btn ghost block" data-act="resetTips">Rivedi i suggerimenti</button><p class="mute" style="text-align:center;margin-top:18px">Koalendario · versione ' + esc(VER) + '</p>';
+    h += '<h2>Altro</h2><button class="btn ghost block" data-act="news">Novità</button><button class="btn ghost block" data-act="resetTips">Rivedi i suggerimenti</button><p class="mute" style="text-align:center;margin-top:18px">Koalendario · versione ' + esc(VER) + '</p>';
     return h;
   }
 
@@ -286,6 +286,7 @@
   const A = {
     tab(el) { view = el.dataset.v; state.usage.screens[view] = (state.usage.screens[view] || 0) + 1; render(); window.scrollTo(0, 0); },
     tipOk(el) { state.tutorial[el.dataset.k] = true; save(); const t = el.closest('.tip'); if (t) t.remove(); },
+    news() { newsSheet(); },
     dismiss(el) { state.notices = state.notices.filter(n => n.id !== el.dataset.id); render(); },
     closeSheet() { closeSheet(); },
     calPrev() { const p = calMonth.split('-').map(Number); const d = new Date(p[0], p[1] - 2, 1); calMonth = P.ds(d).slice(0, 7); render(); },
@@ -668,6 +669,35 @@
     return '<div class="mute" style="font-size:13px;margin-top:6px">' + (l && l.nh && l.last >= n.ts ? 'Inviato: ti risponderò qui.' : 'Non ancora inviato.') + '</div>';
   }
 
+  /* ---------- novità della versione ---------- */
+  async function loadNews() {
+    try {
+      const r = await fetch('novita.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const list = await r.json();
+      if (!Array.isArray(list)) return;
+      state.news = list.slice(0, 10).map(x => ({ ver: String(x.ver || ''), il: String(x.il || ''), cosa: (x.cosa || []).map(c => String(c).slice(0, 200)).slice(0, 6) }));
+      const cur = state.news.find(x => x.ver === VER);
+      if (cur && state.newsSeen !== VER) {
+        /* chi apre l'app per la prima volta non riceve l'avviso: vede le novità in Opzioni */
+        if (state.newsSeen || state.usage.opens > 1) {
+          state.notices = state.notices.filter(n => String(n.id).indexOf('nv') !== 0);
+          state.notices.push({ id: 'nv' + VER, text: '🆕 Novità della versione ' + VER + ': ' + cur.cosa.join(' '), ts: Date.now() });
+        }
+        state.newsSeen = VER;
+        save();
+        if (!$('#sheet').classList.contains('open')) render();
+      } else save();
+    } catch (e) {}
+  }
+  function newsSheet() {
+    const list = state.news || [];
+    currentSheet = { type: 'news' };
+    let b = list.length ? '' : '<div class="empty-note">Le novità compariranno qui al prossimo aggiornamento.</div>';
+    list.forEach(x => { b += '<div class="card"><b>Versione ' + esc(x.ver) + '</b>' + (x.il ? ' <small>· ' + P.fmtDay(x.il) + '</small>' : '') + '<ul style="margin:6px 0 0;padding-left:20px">' + x.cosa.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul></div>'; });
+    openSheet('Novità', b);
+  }
+
   /* ---------- il tuo giorno: riepilogo e avvisi ---------- */
   function pushInfo() {
     const ua = navigator.userAgent;
@@ -813,6 +843,7 @@
   render();
   maybeBrief();
   checkUpdate();
+  loadNews();
   sync();
   pushCheck();
 })();

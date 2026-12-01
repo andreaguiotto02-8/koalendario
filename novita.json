@@ -1,0 +1,5 @@
+[
+ { "ver": "1.7.0", "il": "2026-12-01", "cosa": ["Quando l'app si aggiorna, qui in alto trovi cosa c'è di nuovo.", "Tutte le novità restano in Opzioni → Novità."] },
+ { "ver": "1.6.0", "il": "2026-12-01", "cosa": ["Niente più sessioni da 1 o 59 minuti: durano quanto scegli e cominciano a orari tondi.", "«Il tuo giorno» al primo accesso della giornata e, se vuoi, una notifica ogni mattina.", "Le risposte alle tue idee compaiono nella scheda Idee."] },
+ { "ver": "1.5.0", "il": "2026-12-01", "cosa": ["Promemoria nella schermata Oggi, sotto la giornata."] }
+]
