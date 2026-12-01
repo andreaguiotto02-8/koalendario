@@ -136,7 +136,7 @@
       h += '<h2>Quello che hai scritto</h2>';
       state.notes.slice().reverse().forEach(n => {
         const d = new Date(n.ts);
-        h += '<div class="card"><span class="badge">' + ({ funzione: 'Funzione nuova', cambio: 'Cambiare qualcosa', problema: 'Problema' }[n.type] || n.type) + '</span> <small>' + P.fmtDay(P.ds(d)) + '</small><p style="margin:6px 0 0;white-space:pre-wrap">' + esc(n.text) + '</p><button class="mute" style="font-size:13px;margin-top:6px" data-act="ideaDel" data-id="' + n.id + '">Elimina</button></div>';
+        h += '<div class="card"><span class="badge">' + ({ funzione: 'Funzione nuova', cambio: 'Cambiare qualcosa', problema: 'Problema' }[n.type] || n.type) + '</span> <small>' + P.fmtDay(P.ds(d)) + '</small><p style="margin:6px 0 0;white-space:pre-wrap">' + esc(n.text) + '</p>' + replyBadge(n) + '<button class="mute" style="font-size:13px;margin-top:6px" data-act="ideaDel" data-id="' + n.id + '">Elimina</button></div>';
       });
     }
     return h;
@@ -146,12 +146,13 @@
     let h = tip('t_opz', 'Le opzioni', 'Qui decidi quando puoi studiare, quante ore al massimo al giorno e le fasi del tuo metodo di studio. Puoi cambiare i nomi, aggiungere o togliere fasi: l\'app si adatta. Nella sezione Collegamento metti il nome del telefono e la chiave che ti dà Otto.');
     h += '<h1>Opzioni</h1><h2>Quando studi</h2><div class="card"><div class="two"><div><label class="f" style="margin-top:0">Dalle</label><input type="time" data-s="winStart" value="' + s.winStart + '"></div><div><label class="f" style="margin-top:0">Alle</label><input type="time" data-s="winEnd" value="' + s.winEnd + '"></div></div>';
     h += '<label class="f">Ore di studio al giorno, di solito</label><input type="number" inputmode="decimal" step="0.5" min="1" max="12" data-s="maxHours" value="' + s.maxHours + '">';
-    h += '<label class="f">Ore di studio giorno per giorno</label><p class="mute" style="margin:0 0 8px">Lascia vuoto per usare le ore di solito, scrivi 0 per un giorno senza studio. Gli appuntamenti del giorno si tolgono da queste ore (il lavoro no: per i giorni di lavoro scrivi tu quante ore puoi studiare).</p>';
+    h += '<label class="f">Ore di studio giorno per giorno</label><p class="mute" style="margin:0 0 8px">Lascia vuoto per usare le ore di solito, scrivi 0 per un giorno senza studio. Gli appuntamenti del giorno si tolgono da queste ore (il lavoro no: usa la riga «Nei giorni di lavoro» qui sotto).</p>';
     ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'].forEach((n, i) => {
       const v = s.dayHours && typeof s.dayHours[i] === 'number' ? s.dayHours[i] : '';
       h += '<div class="dhrow"><span>' + n + '</span><input type="number" inputmode="decimal" step="0.5" min="0" max="12" data-dh="' + i + '" placeholder="' + s.maxHours + '" value="' + v + '"><small>ore</small></div>';
     });
-    h += '<label class="f">Durata massima di una sessione (minuti)</label><input type="number" inputmode="numeric" step="5" min="30" max="240" data-s="maxBlock" value="' + s.maxBlock + '">';
+    h += '<div class="dhrow"><span>Nei giorni di lavoro, al massimo</span><input type="number" inputmode="decimal" step="0.5" min="0" max="12" data-wh="1" placeholder="—" value="' + (typeof s.workHours === 'number' ? s.workHours : '') + '"><small>ore</small></div><p class="mute" style="margin:4px 0 0;font-size:13px">Vale solo nei giorni in cui hai un appuntamento di tipo «Lavoro», anche quando comincerai a lavorare tra qualche mese. Vuoto = come gli altri giorni.</p>';
+    h += '<label class="f">Durata di una sessione (minuti)</label><input type="number" inputmode="numeric" step="5" min="30" max="240" data-s="maxBlock" value="' + s.maxBlock + '"><p class="mute" style="margin:4px 0 0;font-size:13px">Le sessioni durano così; un argomento più corto ha una sessione più corta, e un piccolo avanzo si unisce all\'ultima sessione invece di crearne una da pochi minuti.</p>';
     h += '<label class="f">Giorni senza studio</label><div class="chips">' + P.WD_SHORT.map((n, i) => '<button class="chip' + (s.offDays.indexOf(i) >= 0 ? ' on' : '') + '" data-act="offDay" data-i="' + i + '">' + n + '</button>').join('') + '</div></div>';
     h += '<h2>Le fasi del tuo metodo</h2><p class="mute" style="margin:0 0 8px">Ogni argomento passa da queste fasi, in ordine. «Minuti per pagina» serve all\'app per calcolare il tempo. Se spunti «Si ripete», la fase torna anche nei passaggi successivi.</p>';
     s.phases.forEach((p, i) => {
@@ -159,6 +160,7 @@
       h += '<div class="btns" style="margin-top:8px"><button class="btn ghost" data-act="phUp" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="btn ghost" data-act="phDn" data-i="' + i + '"' + (i === s.phases.length - 1 ? ' disabled' : '') + '>↓</button><button class="btn danger" data-act="phDel" data-i="' + i + '">Togli</button></div></div>';
     });
     h += '<button class="btn ghost block" data-act="phAdd">+ Aggiungi fase</button>';
+    h += notifySection();
     h += linkSection();
     h += '<h2>Altro</h2><button class="btn ghost block" data-act="resetTips">Rivedi i suggerimenti</button><p class="mute" style="text-align:center;margin-top:18px">Koalendario · versione ' + esc(VER) + '</p>';
     return h;
@@ -175,6 +177,7 @@
       TABS.map(t => '<button class="' + (view === t[0] ? 'on' : '') + '" data-act="tab" data-v="' + t[0] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[t[0]] + '</svg>' + t[1] + '</button>').join('') + '</nav>';
     window.scrollTo(0, y);
     const ri = $('#rem-text'); if (ri && remDraft) ri.value = remDraft;
+    writeDayCache(); updateBadge();
   }
 
   /* ---------- finestre ---------- */
@@ -233,6 +236,7 @@
       tip('t_examform2', 'Come si compila', 'Scrivi il nome e la data dell\'esame. Gli argomenti puoi farli leggere all\'app da un file di appunti (PDF o testo) oppure scriverli tu, con le pagine se le sai. Togli la spunta alle fasi di studio che per questo esame non ti servono. «Passaggi» sono le volte che vuoi passare su un argomento.') +
       '<label class="f">Nome dell\'esame</label><input id="f-name" value="' + esc(e.name) + '" placeholder="Es. Anatomia">' +
       '<label class="f">Data dell\'esame</label><input id="f-date" type="date" value="' + e.date + '">' +
+      '<label class="f">Comincia a studiare dal (facoltativo)</label><input id="f-from" type="date" value="' + (e.startFrom || '') + '"><p class="mute" style="margin:4px 0 0;font-size:13px">Lascia vuoto per cominciare subito. Utile per un esame lontano: prima dell\'inizio l\'app non mette sessioni.</p>' +
       '<label class="f">Fasi di studio per questo esame</label><div class="chips" id="f-phases">' + state.settings.phases.map(p => '<button type="button" class="chip' + (!Array.isArray(e.phases) || e.phases.indexOf(p.id) >= 0 ? ' on' : '') + '" data-act="toggleDay" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
       '<label class="f">Hai gli appunti in un file?</label><button class="btn ghost block" data-act="pickFile">Leggi gli argomenti da un file (PDF o testo)</button><input type="file" id="f-file" accept=".pdf,application/pdf,.txt,text/plain" hidden><div id="f-imp" class="imp"></div>' +
       '<label class="f">Argomenti</label><div class="trow"><small>Argomento</small><small>Pagine</small><small>Passaggi</small><span></span></div><div id="f-topics">' + (e.topics.length ? e.topics : [{ id: '', name: '', pages: '', passes: 1 }]).map(topicRow).join('') + '</div>' +
@@ -247,7 +251,7 @@
     const pr = P.examProgress(state, ex), units = P.unitsForExam(state, ex), left = P.diffDays(ctx.today, ex.date);
     const warn = ctx.plan.warnings.find(w => w.examId === id);
     let b = tip('t_examdetail', 'Il piano dell\'esame', 'Tocca una fase per segnarla come completata: l\'app ricalcola il resto. Le sessioni di studio le trovi nella scheda Oggi e nel Calendario.');
-    b += '<p>' + P.fullDay(ex.date) + ' · ' + (left < 0 ? 'passato' : left === 0 ? 'oggi' : left === 1 ? 'domani' : 'tra ' + left + ' giorni') + '</p><div class="prog"><i style="width:' + pr.pct + '%;background:' + ex.color + '"></i></div><small>' + pr.pct + '% completato · ' + P.hm(pr.done) + ' su ' + P.hm(pr.total) + '</small>';
+    b += '<p>' + P.fullDay(ex.date) + ' · ' + (left < 0 ? 'passato' : left === 0 ? 'oggi' : left === 1 ? 'domani' : 'tra ' + left + ' giorni') + (ex.startFrom && ex.startFrom > ctx.today ? ' · lo studio comincia ' + P.fmtDay(ex.startFrom) : '') + '</p><div class="prog"><i style="width:' + pr.pct + '%;background:' + ex.color + '"></i></div><small>' + pr.pct + '% completato · ' + P.hm(pr.done) + ' su ' + P.hm(pr.total) + '</small>';
     if (warn) b += '<div class="warn" style="margin-top:10px"><span>Mancano circa ' + P.hm(warn.missing) + ' di studio prima dell\'esame. Libera qualche giornata o riduci gli argomenti.</span></div>';
     if (!ex.topics.length) b += '<div class="empty-note">Nessun argomento: aggiungili con «Modifica».</div>';
     ex.topics.forEach(t => {
@@ -340,6 +344,10 @@
       const id = el.dataset.id, name = $('#f-name').value.trim(), date = $('#f-date').value;
       if (!name) return setErr('Scrivi il nome dell\'esame.');
       if (!date) return setErr('Scegli la data dell\'esame.');
+      const from = $('#f-from') ? $('#f-from').value : '';
+      if (from && from >= date) return setErr('La data di inizio studio deve essere prima dell\'esame.');
+      const old0 = id && examById(id);
+      if (date <= ctx.today && (!old0 || old0.date !== date) && !confirm(date === ctx.today ? 'L\'esame è oggi: non preparo sessioni di studio. Salvare lo stesso?' : 'La data dell\'esame è già passata: non preparo sessioni di studio. Salvare lo stesso?')) return;
       const topics = [];
       Array.prototype.forEach.call(document.querySelectorAll('#f-topics .trow'), r => {
         const n = r.querySelector('.t-name').value.trim();
@@ -349,7 +357,7 @@
       const selPh = Array.prototype.map.call(document.querySelectorAll('#f-phases .chip.on'), b => b.dataset.id);
       if (!selPh.length) return setErr('Scegli almeno una fase di studio.');
       const old = id && examById(id);
-      const obj = { id: id || P.uid(), name: name, date: date, color: old ? old.color : COLORS[state.exams.length % COLORS.length], topics: topics, phases: selPh.length === state.settings.phases.length ? null : selPh };
+      const obj = { id: id || P.uid(), name: name, date: date, startFrom: from || '', color: old ? old.color : COLORS[state.exams.length % COLORS.length], topics: topics, phases: selPh.length === state.settings.phases.length ? null : selPh };
       if (id) state.exams = state.exams.map(x => x.id === id ? obj : x); else state.exams.push(obj);
       closeSheet(); render(); examSheet(obj.id);
     },
@@ -433,11 +441,50 @@
     phAdd() { state.settings.phases.push({ id: 'ph' + P.uid(), name: 'Nuova fase', minPerPage: 2, repeat: false }); render(); },
     phDel(el) {
       if (state.settings.phases.length <= 1) return;
-      state.settings.phases.splice(+el.dataset.i, 1); render();
+      const ph = state.settings.phases[+el.dataset.i];
+      if (!ph) return;
+      const done = Object.keys(state.progress).some(k => k.split('|')[3] === ph.id && state.progress[k] > 0);
+      if (!confirm('Togliere la fase «' + ph.name + '»?' + (done ? ' Quello che hai già segnato come fatto in questa fase non verrà più contato.' : ''))) return;
+      state.settings.phases.splice(+el.dataset.i, 1);
+      P.migrate(state); render();
     },
     phUp(el) { const i = +el.dataset.i, a = state.settings.phases; if (i > 0) { const t = a[i]; a[i] = a[i - 1]; a[i - 1] = t; render(); } },
     phDn(el) { const i = +el.dataset.i, a = state.settings.phases; if (i < a.length - 1) { const t = a[i]; a[i] = a[i + 1]; a[i + 1] = t; render(); } },
-    resetTips() { state.tutorial = {}; save(); view = 'oggi'; render(); window.scrollTo(0, 0); }
+    resetTips() { state.tutorial = {}; save(); view = 'oggi'; render(); window.scrollTo(0, 0); },
+    briefOk() { state.lastBrief = ctx.today; save(); closeSheet(); },
+    async pushOn() {
+      const l = getLink(), n = state.settings.notify;
+      pushMsg = '';
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') { pushMsg = 'Non hai dato il permesso per le notifiche.'; return render(); }
+        const reg = await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(VAPID) });
+        n.on = true; n.dirty = true; save();
+        const e = $('#nt-err'); if (e) e.textContent = 'Attivo…';
+        if (l) await pushSave(l);
+        pushMsg = 'Fatto! Domani mattina alle ' + n.hour + ':00 riceverai il riepilogo.';
+      } catch (err) {
+        logErr('push on ' + (err && err.message));
+        pushMsg = n.on ? 'Attivata, ma non sono riuscita a salvarla: riprovo da sola alla prossima apertura.' : 'Non riesco ad attivare le notifiche su questo telefono.';
+      }
+      render();
+    },
+    async pushOff() {
+      const n = state.settings.notify, l = getLink();
+      n.on = false; n.dirty = true; pushMsg = ''; save();
+      try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+      try { if (l) await pushSave(l); } catch (e) {}
+      try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (e) {}
+      render();
+    },
+    async pushTest() {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        await reg.showNotification('Il tuo giorno 🐨', { body: dayText(ctx.today, ctx.plan), icon: 'icon-192.png', badge: 'icon-192.png', tag: 'prova' });
+      } catch (e) { pushMsg = 'Non riesco a mostrare la notifica.'; render(); }
+    }
   };
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
@@ -462,6 +509,15 @@
       state.settings.dayHours = state.settings.dayHours || {};
       if (isNaN(v)) { delete state.settings.dayHours[i]; t.value = ''; }
       else { const c = Math.min(12, Math.max(0, v)); state.settings.dayHours[i] = c; t.value = c; }
+      save();
+    } else if (t.id === 'nt-hour') {
+      state.settings.notify.hour = Math.min(11, Math.max(6, +t.value || 8));
+      state.settings.notify.dirty = true; save();
+      if (state.settings.notify.on) sync(true);
+    } else if (t.dataset && t.dataset.wh) {
+      const v = parseFloat(String(t.value).replace(',', '.'));
+      if (isNaN(v)) { state.settings.workHours = null; t.value = ''; }
+      else { const c = Math.min(12, Math.max(0, v)); state.settings.workHours = c; t.value = c; }
       save();
     } else if (t.dataset && t.dataset.ph) {
       const ph = state.settings.phases.find(p => p.id === t.dataset.ph);
@@ -534,12 +590,13 @@
     let topics = 0; state.exams.forEach(x => { topics += x.topics.length; });
     let errs = []; try { errs = JSON.parse(localStorage.getItem(ERR_KEY) || '[]'); } catch (e) {}
     return {
-      device: link.name, platform: /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : 'altro',
+      device: link.name, platform: pushInfo().ios ? 'iOS' : /Android/.test(ua) ? 'Android' : 'altro',
       installed: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)),
       version: VER, sentAt: new Date().toISOString(), firstOpen: new Date(u.first).toISOString(), lastOpen: new Date(u.last).toISOString(),
       opens: u.opens, screens: u.screens, actions: u.actions,
       counts: { events: state.events.length, exams: state.exams.length, topics: topics, sessionsAccepted: state.sessions.filter(x => x.status === 'accepted').length, sessionsDone: state.sessions.filter(x => x.status === 'done').length, notes: state.notes.length, reminders: state.reminders.length, phases: state.settings.phases.length },
-      settings: { winStart: state.settings.winStart, winEnd: state.settings.winEnd, maxHours: state.settings.maxHours, dayHours: state.settings.dayHours, maxBlock: state.settings.maxBlock, offDays: state.settings.offDays },
+      settings: { winStart: state.settings.winStart, winEnd: state.settings.winEnd, maxHours: state.settings.maxHours, dayHours: state.settings.dayHours, workHours: state.settings.workHours, maxBlock: state.settings.maxBlock, offDays: state.settings.offDays, notify: state.settings.notify.on ? state.settings.notify.hour : null },
+      notifyPermission: window.Notification ? Notification.permission : 'nessuna',
       tipsSeen: Object.keys(state.tutorial), errors: errs
     };
   }
@@ -564,8 +621,12 @@
     try {
       const base = 'devices/' + link.slug + '/';
       await ghPut(link, base + 'usage.json', usagePayload(link), 'Dati d\'uso ' + link.name);
-      await ghPut(link, base + 'notes.json', { device: link.name, notes: state.notes }, 'Idee e problemi ' + link.name);
+      /* le note si inviano solo se sono cambiate: ogni invio fa partire la lettura automatica */
+      const nj = JSON.stringify(state.notes), nh = nj.length + ':' + hash(nj);
+      if (link.nh !== nh) { await ghPut(link, base + 'notes.json', { device: link.name, notes: state.notes }, 'Idee e problemi ' + link.name); link.nh = nh; }
+      if (state.settings.notify.on && state.settings.notify.dirty) await pushSave(link);
       link.last = Date.now(); link.error = '';
+      await fetchReplies(link);
     } catch (e) {
       const st = e && e.status;
       link.error = st === 401 ? 'La chiave non è valida o è scaduta.' : (st === 403 || st === 404) ? 'La chiave non ha accesso all\'archivio: controlla di aver scelto koalendario-data.' : !st ? 'Non riesco a collegarmi: controlla la connessione.' : 'Collegamento non riuscito (errore ' + st + ').';
@@ -573,6 +634,140 @@
     setLink(link);
     syncing = false;
   }
+  function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+
+  /* ---------- risposte alle idee e ai problemi ---------- */
+  async function fetchReplies(link) {
+    try {
+      const r = await fetch('https://api.github.com/repos/' + DATA_REPO + '/contents/claude/risposte.json?t=' + Date.now(), { headers: { Authorization: 'Bearer ' + link.key, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+      if (!r.ok) return;
+      const all = await r.json();
+      state.replies = state.replies || {}; state.repliesSeen = state.repliesSeen || {};
+      let news = false;
+      state.notes.forEach(n => {
+        const x = all && all[n.id];
+        if (!x || !x.frase) return;
+        state.replies[n.id] = { stato: x.stato, frase: String(x.frase).slice(0, 300), ver: x.ver || '' };
+        const sig = x.stato + '|' + (x.ver || '') + '|' + x.frase;
+        if (state.repliesSeen[n.id] === sig) return;
+        state.repliesSeen[n.id] = sig;
+        const short = n.text.length > 60 ? n.text.slice(0, 57).trim() + '…' : n.text;
+        const head = x.stato === 'fatto' ? '✓ ' + (n.type === 'problema' ? 'Sistemato' : 'Fatto') + (x.ver ? ' nella versione ' + x.ver : '') : x.stato === 'attesa' ? '💬 Ricevuto' : '💬 Risposta';
+        state.notices.push({ id: 'rp' + n.id + hash(sig), text: head + ' — hai scritto «' + short + '»: ' + x.frase, ts: Date.now() });
+        news = true;
+      });
+      save();
+      if (news && !$('#sheet').classList.contains('open')) render();
+    } catch (e) {}
+  }
+  function replyBadge(n) {
+    const x = state.replies && state.replies[n.id];
+    if (x && x.stato === 'fatto') return '<div class="reply ok"><b>✓ ' + (n.type === 'problema' ? 'Sistemato' : 'Fatto') + (x.ver ? ' · versione ' + esc(x.ver) : '') + '</b><br>' + esc(x.frase) + '</div>';
+    if (x) return '<div class="reply"><b>' + (x.stato === 'attesa' ? 'Ricevuto' : 'Risposta') + '</b><br>' + esc(x.frase) + '</div>';
+    const l = getLink();
+    return '<div class="mute" style="font-size:13px;margin-top:6px">' + (l && l.nh && l.last >= n.ts ? 'Inviato: ti risponderò qui.' : 'Non ancora inviato.') + '</div>';
+  }
+
+  /* ---------- il tuo giorno: riepilogo e avvisi ---------- */
+  function pushInfo() {
+    const ua = navigator.userAgent;
+    return {
+      ios: /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1),
+      standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)),
+      can: 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+    };
+  }
+  function dayParts(d, plan) {
+    const nowMin = d === ctx.today ? ctx.nowMin : -1;
+    const evs = P.eventsOn(state, d).filter(e => !isDone(e.ev.id, d) && (e.ev.allDay || e.end > nowMin));
+    const ses = plan.sessions.filter(x => x.date === d && x.status !== 'done' && x.end > nowMin);
+    const exs = state.exams.filter(e => e.date >= d && P.diffDays(d, e.date) <= 7).sort((a, b) => a.date.localeCompare(b.date));
+    const rem = state.reminders.filter(r => !r.done);
+    return { evs: evs, ses: ses, exs: exs, rem: rem };
+  }
+  const whenEx = (d, e) => { const n = P.diffDays(d, e.date); return n === 0 ? 'oggi' : n === 1 ? 'domani' : 'tra ' + n + ' giorni'; };
+  function dayText(d, plan) {
+    const p = dayParts(d, plan), out = [];
+    p.exs.forEach(e => out.push('Esame «' + e.name + '» ' + whenEx(d, e)));
+    if (p.ses.length) { const m = p.ses.reduce((n, s) => n + s.end - s.start, 0); out.push(p.ses.length === 1 ? 'Studio alle ' + P.ts(p.ses[0].start) + ' (' + P.hm(m) + ')' : p.ses.length + ' sessioni di studio, ' + P.hm(m) + ' (la prima alle ' + P.ts(p.ses[0].start) + ')'); }
+    p.evs.slice(0, 3).forEach(e => out.push(e.ev.title + (e.ev.allDay ? '' : ' alle ' + e.ev.start)));
+    if (p.evs.length > 3) out.push('altri ' + (p.evs.length - 3) + ' impegni');
+    if (p.rem.length) out.push(p.rem.length === 1 ? '1 promemoria da fare' : p.rem.length + ' promemoria da fare');
+    return out.length ? out.join(' · ') : 'Giornata libera: niente in programma.';
+  }
+  /* il testo dei prossimi giorni resta sul telefono: lo legge la notifica del mattino (nessun impegno esce dal telefono) */
+  let lastDayCache = '';
+  function writeDayCache() {
+    if (!window.caches) return;
+    const days = {};
+    for (let i = 0; i < 14; i++) { const d = P.addDays(ctx.today, i); days[d] = dayText(d, ctx.plan); }
+    const j = JSON.stringify({ made: Date.now(), days: days });
+    if (j.slice(j.indexOf('"days"')) === lastDayCache) return;
+    lastDayCache = j.slice(j.indexOf('"days"'));
+    caches.open('koalendario-dati').then(c => c.put(new URL('koal-giorni.json', location.href).href, new Response(j, { headers: { 'Content-Type': 'application/json' } }))).catch(() => {});
+  }
+  function updateBadge() {
+    try {
+      if (!navigator.setAppBadge || !window.Notification || Notification.permission !== 'granted') return;
+      const p = dayParts(ctx.today, ctx.plan), n = p.ses.length + p.evs.filter(e => !e.ev.allDay).length;
+      if (n) navigator.setAppBadge(n).catch(() => {}); else navigator.clearAppBadge().catch(() => {});
+    } catch (e) {}
+  }
+  function briefSheet() {
+    const d = ctx.today, p = dayParts(d, ctx.plan), pi = pushInfo();
+    currentSheet = { type: 'brief' };
+    let b = '<p style="margin-top:0"><b>' + P.fullDay(d) + '</b></p>';
+    p.exs.forEach(e => { b += '<div class="warn"><span>Esame «' + esc(e.name) + '» ' + whenEx(d, e) + (e.date === d ? '. In bocca al lupo! 🍀' : '.') + '</span></div>'; });
+    const rows = [];
+    p.evs.forEach(e => rows.push({ m: e.ev.allDay ? -1 : e.start, h: '<span class="time">' + (e.ev.allDay ? 'Tutto<small>il giorno</small>' : e.ev.start + '<small>' + e.ev.end + '</small>') + '</span><span class="bar" style="background:' + kind(e.ev.kind).c + '"></span><span class="main"><b>' + esc(e.ev.title) + '</b><small>' + esc(kind(e.ev.kind).name) + '</small></span>' }));
+    p.ses.forEach(s => { const u = ctx.plan.units[s.unitKey], ex = u && examById(u.examId); if (u) rows.push({ m: s.start, h: '<span class="time">' + P.ts(s.start) + '<small>' + P.ts(s.end) + '</small></span><span class="bar" style="background:' + (ex ? ex.color : '') + '"></span><span class="main"><b>' + esc(P.unitLabel(u)) + '</b><small>' + esc(ex ? ex.name : '') + ' · ' + P.hm(s.end - s.start) + '</small></span>' }); });
+    rows.sort((a, c) => a.m - c.m);
+    b += rows.length ? rows.map(r => '<div class="row">' + r.h + '</div>').join('') : '<div class="empty-note">Oggi niente in programma. Goditi la giornata! 🐨</div>';
+    if (p.rem.length) b += '<h2>Da ricordare</h2>' + p.rem.slice(0, 8).map(r => '<div class="row rem"><span class="main"><b>• ' + esc(r.text) + '</b></span></div>').join('') + (p.rem.length > 8 ? '<small class="mute">e altri ' + (p.rem.length - 8) + ' nella schermata Oggi</small>' : '');
+    if (!state.settings.notify.on && pi.can && (pi.standalone || !pi.ios)) b += '<p class="mute" style="font-size:13px">Vuoi ricevere questo riepilogo come notifica ogni mattina? Attivalo in Opzioni → Avvisi.</p>';
+    b += '<div class="btns"><button class="btn" data-act="briefOk">Iniziamo! 🐨</button></div>';
+    openSheet('Il tuo giorno', b);
+  }
+  function maybeBrief() {
+    if (state.lastBrief === ctx.today || $('#sheet').classList.contains('open')) return;
+    if (!state.exams.length && !state.events.length && !state.reminders.length) return;
+    state.lastBrief = ctx.today; save();
+    briefSheet();
+  }
+
+  /* ---------- notifica del mattino ---------- */
+  const VAPID = 'BP15leCantuje95mrXskUQYYZu-XydqSzv68-MsVJBAlTjPIB7QRI6UiW_00ckCy5dYPoF72uIuI70h0ga29pX8';
+  const u8 = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+  let pushMsg = '';
+  async function pushSave(link) {
+    const n = state.settings.notify, reg = await navigator.serviceWorker.ready, sub = n.on ? await reg.pushManager.getSubscription() : null;
+    let tz = 'Europe/Rome'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) {}
+    await ghPut(link, 'push/' + link.slug + '.json', { device: link.name, on: !!(n.on && sub), hour: n.hour, tz: tz, sub: sub ? sub.toJSON() : null, version: VER, il: new Date().toISOString() }, 'Avviso del mattino ' + link.name);
+    n.dirty = false; save();
+  }
+  async function pushCheck() {
+    const n = state.settings.notify;
+    if (!n.on || !pushInfo().can || Notification.permission !== 'granted') return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (!(await reg.pushManager.getSubscription())) { await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(VAPID) }); n.dirty = true; save(); sync(true); }
+    } catch (e) { logErr('push check ' + (e && e.message)); }
+  }
+  function notifySection() {
+    const n = state.settings.notify, pi = pushInfo(), l = getLink();
+    let h = '<h2>Avvisi</h2>' + tip('t_avvisi', 'Avvisi e notifiche', 'Ogni giorno, la prima volta che apri Koalendario, trovi il riepilogo della giornata. Se vuoi, puoi riceverlo anche come notifica ogni mattina.') + '<div class="card">';
+    h += '<p class="mute" style="margin:0 0 8px">Ogni giorno, alla prima apertura, vedi il riepilogo della giornata. Puoi riceverlo anche come notifica ogni mattina, all\'ora che scegli.</p>';
+    const hours = '<select id="nt-hour">' + [6, 7, 8, 9, 10, 11].map(x => '<option value="' + x + '"' + (n.hour === x ? ' selected' : '') + '>alle ' + x + ':00</option>').join('') + '</select>';
+    if (pi.ios && !pi.standalone) h += '<div class="notice"><span>Su iPhone le notifiche arrivano solo se Koalendario è sulla schermata Home: in Safari tocca il tasto Condividi (il quadrato con la freccia), poi «Aggiungi alla schermata Home», e apri Koalendario dall\'icona. Serve iOS 16.4 o più recente.</span></div>';
+    else if (!pi.can) h += '<div class="notice"><span>Questo telefono non permette le notifiche di Koalendario (su iPhone serve iOS 16.4 o più recente). Il riepilogo all\'apertura funziona comunque.</span></div>';
+    else if (!l) h += '<div class="notice"><span>Per la notifica del mattino il telefono deve essere collegato: lo trovi qui sotto, in «Collegamento».</span></div>';
+    else if (window.Notification && Notification.permission === 'denied') h += '<div class="notice"><span>Le notifiche di Koalendario sono bloccate. Per riattivarle: Impostazioni del telefono → Notifiche → Koalendario → Consenti notifiche. Poi torna qui.</span></div>';
+    else if (n.on && Notification.permission === 'granted') h += '<p style="margin:6px 0"><b>Notifica del mattino attiva</b></p><label class="f" style="margin-top:4px">Quando</label>' + hours + '<div id="nt-err" class="err">' + esc(pushMsg) + '</div><div class="btns"><button class="btn ghost" data-act="pushTest">Prova adesso</button><button class="btn danger" data-act="pushOff">Spegni</button></div>';
+    else h += '<label class="f" style="margin-top:4px">Notifica del mattino</label>' + hours + '<div id="nt-err" class="err">' + esc(pushMsg) + '</div><button class="btn block" data-act="pushOn">Attiva la notifica del mattino</button>';
+    h += '<p class="mute" style="margin:10px 0 0;font-size:13px">La notifica può arrivare con qualche minuto di ritardo. Avvisi poco prima di ogni sessione non sono possibili senza mandare i tuoi impegni fuori dal telefono: per le cose da ricordare usa i Promemoria nella schermata Oggi.</p></div>';
+    return h;
+  }
+
   function linkSection() {
     const l = getLink();
     let h = '<h2>Collegamento</h2><div class="card"><p class="mute" style="margin:0 0 6px">Serve a far arrivare a chi sviluppa l\'app le tue idee e come usi l\'app. Non vengono mai inviati i tuoi appuntamenti né i tuoi esami.</p>';
@@ -603,19 +798,21 @@
         if (tries >= 3) return;
         sessionStorage.setItem('koal.upd', tries + 1);
         $('#upd').hidden = false;
-        if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+        if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.filter(k => k !== 'koalendario-dati').map(k => caches.delete(k))); }
         if (navigator.serviceWorker) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(g => g.update().catch(() => {}))); }
         location.reload();
       } else { sessionStorage.removeItem('koal.upd'); }
     } catch (e) {}
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { checkUpdate(); sync(); if (!$('#sheet').classList.contains('open')) render(); }
+    if (document.visibilityState === 'visible') { checkUpdate(); sync(); if (!$('#sheet').classList.contains('open')) { render(); maybeBrief(); } }
   });
   window.addEventListener('pageshow', checkUpdate);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   render();
+  maybeBrief();
   checkUpdate();
   sync();
+  pushCheck();
 })();

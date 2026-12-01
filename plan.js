@@ -37,7 +37,8 @@
       { id: 'lavoro', name: 'Lavoro', c: '#C98A2E' },
       { id: 'altro', name: 'Altro', c: '#7A8F83' }
     ],
-    winStart: '09:00', winEnd: '21:00', maxHours: 4, dayHours: {}, maxBlock: 90, minBlock: 20, breakMin: 10, offDays: []
+    winStart: '09:00', winEnd: '21:00', maxHours: 4, dayHours: {}, workHours: null, maxBlock: 90, minBlock: 20, breakMin: 10, offDays: [],
+    notify: { on: false, hour: 8 }
   });
   P.defaultState = () => ({ v: 1, events: [], exams: [], sessions: [], progress: {}, evDone: {}, notices: [], notes: [], reminders: [], settings: P.defaultSettings() });
   P.migrate = st => {
@@ -49,6 +50,15 @@
     if (!st.settings.dayHours || typeof st.settings.dayHours !== 'object') st.settings.dayHours = {};
     if (!Array.isArray(st.settings.kinds) || !st.settings.kinds.length) st.settings.kinds = P.defaultSettings().kinds;
     if (!Array.isArray(st.reminders)) st.reminders = [];
+    if (typeof st.settings.workHours !== 'number' || st.settings.workHours < 0) st.settings.workHours = null;
+    if (!st.settings.notify || typeof st.settings.notify !== 'object') st.settings.notify = { on: false, hour: 8 };
+    if (!Array.isArray(st.settings.offDays)) st.settings.offDays = [];
+    /* fasi tolte: un esame che le aveva scelte non deve restare con un elenco vuoto o con fasi che non esistono */
+    const phIds = st.settings.phases.map(p => p.id);
+    (st.exams || []).forEach(ex => {
+      if (!Array.isArray(ex.topics)) ex.topics = [];
+      if (Array.isArray(ex.phases)) { ex.phases = ex.phases.filter(id => phIds.indexOf(id) >= 0); if (!ex.phases.length) ex.phases = null; }
+    });
     return st;
   };
 
@@ -114,6 +124,10 @@
     });
     return out;
   }
+  /* gli orari delle sessioni stanno sempre sui 5 minuti (mai 10:41 o sessioni da 1 minuto) */
+  const up5 = m => Math.ceil(m / 5) * 5, dn5 = m => Math.floor(m / 5) * 5;
+  P.up5 = up5;
+  const align = (slots, min) => slots.map(z => ({ start: up5(z.start), end: dn5(z.end) })).filter(z => z.end - z.start >= min);
   function baseSlots(st, d, fromMin) {
     const s = st.settings;
     let slots = [{ start: Math.max(P.tm(s.winStart), fromMin || 0), end: P.tm(s.winEnd) }];
@@ -121,11 +135,20 @@
     P.eventsOn(st, d).forEach(e => { slots = subtract(slots, e.start, e.end); });
     return slots;
   }
-  /* minuti di studio consentiti in un giorno: ore del giorno (o quelle di solito) meno la durata degli appuntamenti (il lavoro non si toglie) */
+  /* "lavoro": il tipo originale oppure un tipo creato a mano che si chiama Lavoro / Lavorare… */
+  P.isWork = (st, ev) => {
+    if (!ev || ev.kind === 'lavoro') return !!ev;
+    const k = (st.settings.kinds || []).find(x => x.id === ev.kind);
+    return !!(k && /lavor/i.test(k.name));
+  };
+  P.isWorkDay = (st, d) => P.eventsOn(st, d).some(e => P.isWork(st, e.ev));
+  /* minuti di studio consentiti in un giorno: ore del giorno (o quelle di solito; nei giorni di lavoro al massimo quelle scelte per il lavoro)
+     meno la durata degli appuntamenti (il lavoro non si toglie) */
   P.dayLimit = (st, d) => {
     const s = st.settings, dh = s.dayHours && s.dayHours[P.wd(d)];
-    const hours = typeof dh === 'number' && dh >= 0 ? dh : s.maxHours;
-    const iv = P.eventsOn(st, d).filter(e => !e.ev.allDay && e.ev.kind !== 'lavoro').map(e => [e.start, e.end]).sort((a, b) => a[0] - b[0]);
+    let hours = typeof dh === 'number' && dh >= 0 ? dh : s.maxHours;
+    if (typeof s.workHours === 'number' && s.workHours >= 0 && P.isWorkDay(st, d)) hours = Math.min(hours, s.workHours);
+    const iv = P.eventsOn(st, d).filter(e => !e.ev.allDay && !P.isWork(st, e.ev)).map(e => [e.start, e.end]).sort((a, b) => a[0] - b[0]);
     let busy = 0, cs = null, ce = null;
     iv.forEach(x => { if (cs === null) { cs = x[0]; ce = x[1]; } else if (x[0] <= ce) ce = Math.max(ce, x[1]); else { busy += ce - cs; cs = x[0]; ce = x[1]; } });
     if (cs !== null) busy += ce - cs;
@@ -136,45 +159,93 @@
     return { today: P.ds(now), nowMin: nowMin, from15: Math.ceil(nowMin / 15) * 15 };
   };
 
+  /* divide i minuti di un argomento in sessioni della durata scelta (es. 60): 150 → 60+60+30; un avanzo piccolo
+     (al massimo 20 minuti e un terzo della sessione) si unisce all'ultima (80 → 80, 130 → 60+70), così non nascono sessioni da pochi minuti */
+  P.pieces = (rem, maxB, minB) => {
+    const out = [];
+    rem = up5(rem);
+    while (rem > 0) { const l = Math.min(rem, maxB); out.push(l); rem -= l; }
+    const small = Math.max(minB - 5, Math.min(20, dn5(maxB / 3)));
+    if (out.length > 1 && out[out.length - 1] <= small) { const last = out.pop(); out[out.length - 1] += last; }
+    return out;
+  };
+  P.studyFrom = (ex, today) => (ex.startFrom && ex.startFrom > today ? ex.startFrom : today);
+
   P.computePlan = (st, now) => {
-    const ni = nowInfo(now), today = ni.today, s = st.settings, minBlock = s.minBlock || 20;
+    const ni = nowInfo(now), today = ni.today, s = st.settings;
+    const minBlock = s.minBlock || 20, maxBlock = Math.max(minBlock, s.maxBlock || 60), brk = s.breakMin || 0, MINSLOT = 15;
     const umap = P.unitMap(st);
     const kept = st.sessions.filter(x => umap[x.unitKey] || x.status === 'done');
-    const days = {};
+    let days = {};
     function day(d) {
       if (!days[d]) {
         let slots = baseSlots(st, d, d === today ? ni.from15 : 0), used = 0;
-        kept.forEach(x => { if (x.date === d) { slots = subtract(slots, x.start, x.end); used += x.end - x.start; } });
-        days[d] = { slots: slots.filter(z => z.end - z.start >= minBlock), used: used, limit: P.dayLimit(st, d) };
+        kept.forEach(x => { if (x.date === d) { slots = subtract(slots, x.start - brk, x.end + brk); used += x.end - x.start; } });
+        days[d] = { slots: align(slots, MINSLOT), used: used, limit: P.dayLimit(st, d) };
       }
       return days[d];
     }
+    const cloneDays = () => { const c = {}; Object.keys(days).forEach(k => { c[k] = { slots: days[k].slots.map(z => ({ start: z.start, end: z.end })), used: days[k].used, limit: days[k].limit }; }); return c; };
+    const take = (dd, a, b) => { dd.used += b - a; dd.slots = align(subtract(dd.slots, a - brk, b + brk), MINSLOT); };
     const pinned = {};
     kept.forEach(x => { if (x.status === 'accepted') pinned[x.unitKey] = (pinned[x.unitKey] || 0) + (x.end - x.start); });
     const exams = st.exams.filter(e => e.date > today).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
     const proposals = [], warnings = [];
-    exams.forEach(ex => {
-      let missing = 0;
-      P.unitsForExam(st, ex).forEach(u => {
-        let rem = u.minutes - (st.progress[u.key] || 0) - (pinned[u.key] || 0);
-        for (let d = today; d < ex.date && rem > 0; d = P.addDays(d, 1)) {
+
+    /* sistema un esame: le sessioni seguono l'ordine degli argomenti/fasi (cur = dove è finita l'ultima).
+       split=false: ogni sessione intera (es. 60 min esatti) nel primo spazio dove entra;
+       split=true: se serve, una sessione si spezza in parti da almeno «minBlock» minuti. */
+    function planExam(ex, units, split) {
+      const out = [];
+      let missing = 0, cur = { d: P.studyFrom(ex, today), m: 0 };
+      function place(u, len, split) {
+        let rem = len;
+        for (let d = cur.d; d < ex.date && rem > 0; d = P.addDays(d, 1)) {
           if (s.offDays.indexOf(P.wd(d)) >= 0) continue;
           const dd = day(d);
-          for (let i = 0; i < dd.slots.length && rem > 0;) {
-            const cap = dd.limit - dd.used;
-            if (cap <= 0) break;
-            const slot = dd.slots[i];
-            const len = Math.min(slot.end - slot.start, s.maxBlock, rem, cap);
-            if (len <= 0) { i++; continue; }
-            proposals.push({ id: 'p' + proposals.length, unitKey: u.key, date: d, start: slot.start, end: slot.start + len, status: 'proposed' });
-            rem -= len; dd.used += len;
-            slot.start += len + (s.breakMin || 0);
-            if (slot.end - slot.start < minBlock) dd.slots.splice(i, 1);
+          for (let i = 0; i < dd.slots.length && rem > 0; i++) {
+            const cap = dn5(dd.limit - dd.used);
+            if (cap < Math.min(rem, minBlock)) break;
+            const z = dd.slots[i], from = d === cur.d ? Math.max(z.start, up5(cur.m)) : z.start, room = Math.min(z.end - from, cap);
+            let l;
+            if (!split) { if (room < rem) continue; l = rem; }
+            else {
+              l = dn5(Math.min(room, maxBlock, rem));
+              if (l < rem && rem - l < minBlock) l = rem - minBlock; // non lasciare un avanzo troppo corto
+              if (l < rem && l < minBlock) continue;
+              if (l <= 0) continue;
+            }
+            out.push({ unitKey: u.key, date: d, start: from, end: from + l });
+            take(dd, from, from + l);
+            cur = { d: d, m: from + l };
+            rem -= l;
+            i = -1; // gli spazi del giorno sono cambiati: ricomincia a guardarli
           }
         }
-        if (rem > 0) missing += rem;
+        return rem;
+      }
+      units.forEach(u => {
+        let rem = u.minutes - (st.progress[u.key] || 0) - (pinned[u.key] || 0);
+        if (rem <= 0 || (rem < 10 && rem < u.minutes)) return; // avanzi minimi di una sessione già fatta: non si ripropongono
+        P.pieces(rem, maxBlock, minBlock).forEach(len => {
+          let left = place(u, len, split);
+          if (left > 0 && !split) left = place(u, left, true); // non entra intera da nessuna parte: si spezza solo questa
+          if (left > 0 && !split) { missing = -1; return; } // non basta il tempo: si rifà l'esame sfruttando ogni spazio
+          if (left > 0 && missing >= 0) missing += left;
+        });
       });
-      if (missing > 0) warnings.push({ examId: ex.id, missing: missing });
+      return { out: out, missing: missing };
+    }
+
+    exams.forEach(ex => {
+      const units = P.unitsForExam(st, ex), snap = cloneDays();
+      let r = planExam(ex, units, false);
+      if (r.missing !== 0) {
+        days = snap;
+        r = planExam(ex, units, true);
+      }
+      r.out.forEach(p => proposals.push(Object.assign({ id: 'p' + proposals.length, status: 'proposed' }, p)));
+      if (r.missing > 0) warnings.push({ examId: ex.id, missing: r.missing });
     });
     const sessions = kept.concat(proposals).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
     return { sessions: sessions, proposals: proposals, warnings: warnings, units: umap };
@@ -185,6 +256,8 @@
     st.sessions = st.sessions.filter(x => {
       if (x.status === 'done') return true;
       if (!umap[x.unitKey]) return false;
+      const ex = st.exams.find(e => e.id === umap[x.unitKey].examId);
+      if (ex && x.date >= ex.date) return false; // l'esame è stato anticipato: la sessione dopo l'esame non serve più
       if (x.date < ni.today || (x.date === ni.today && x.end <= ni.nowMin)) return false;
       const clash = P.eventsOn(st, x.date).find(e => e.start < x.end && e.end > x.start);
       if (clash) { moved.push({ id: x.id, unitKey: x.unitKey, date: x.date, start: x.start, title: clash.ev.title }); return false; }
@@ -230,14 +303,19 @@
     const ni = nowInfo(now), umap = P.unitMap(st), u = umap[sess.unitKey], len = sess.end - sess.start;
     const ex = u && st.exams.find(e => e.id === u.examId);
     const last = ex ? P.addDays(ex.date, -1) : P.addDays(ni.today, 14);
-    const out = [];
+    const out = [], s = st.settings, brk = s.breakMin || 0;
+    /* stessi criteri del piano: niente giorni senza studio, niente oltre le ore del giorno, orari sui 5 minuti;
+       al massimo 2 proposte per giorno, così si vedono più giorni diversi */
     for (let d = ni.today; d <= last && out.length < count; d = P.addDays(d, 1)) {
-      let slots = baseSlots(st, d, d === ni.today ? ni.from15 : 0);
-      st.sessions.forEach(x => { if (x.date === d && x.id !== sess.id) slots = subtract(slots, x.start, x.end); });
-      for (const z of slots) {
-        if (z.end - z.start >= len && !(d === sess.date && z.start === sess.start)) {
+      if (s.offDays.indexOf(P.wd(d)) >= 0) continue;
+      let slots = baseSlots(st, d, d === ni.today ? ni.from15 : 0), used = 0;
+      st.sessions.forEach(x => { if (x.date === d && x.id !== sess.id && x.status !== 'proposed') { slots = subtract(slots, x.start - brk, x.end + brk); used += x.end - x.start; } });
+      if (used + len > P.dayLimit(st, d)) continue;
+      let perDay = 0;
+      for (const z of align(slots, len)) {
+        if (!(d === sess.date && z.start === sess.start)) {
           out.push({ date: d, start: z.start, end: z.start + len });
-          if (out.length >= count) break;
+          if (out.length >= count || ++perDay >= 2) break;
         }
       }
     }

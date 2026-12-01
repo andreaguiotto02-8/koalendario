@@ -118,3 +118,6 @@ div.row[role=button]{cursor:pointer}
 .remx{flex:none;width:30px;height:30px;border-radius:50%;color:var(--mute);font-size:15px}
 .remadd{display:flex;gap:8px;margin-top:4px}
 .remadd .btn{flex:none;padding:10px 14px}
+.reply{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:14px}
+.reply.ok{background:var(--green-l);border-color:transparent}
+.reply b{color:var(--green-d)}
