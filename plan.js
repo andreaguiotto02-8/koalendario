@@ -39,7 +39,7 @@
     ],
     winStart: '09:00', winEnd: '21:00', maxHours: 4, dayHours: {}, maxBlock: 90, minBlock: 20, breakMin: 10, offDays: []
   });
-  P.defaultState = () => ({ v: 1, events: [], exams: [], sessions: [], progress: {}, evDone: {}, notices: [], notes: [], settings: P.defaultSettings() });
+  P.defaultState = () => ({ v: 1, events: [], exams: [], sessions: [], progress: {}, evDone: {}, notices: [], notes: [], reminders: [], settings: P.defaultSettings() });
   P.migrate = st => {
     const d = P.defaultState();
     st = st || {};
@@ -48,6 +48,7 @@
     if (!Array.isArray(st.settings.phases) || !st.settings.phases.length) st.settings.phases = P.defaultSettings().phases;
     if (!st.settings.dayHours || typeof st.settings.dayHours !== 'object') st.settings.dayHours = {};
     if (!Array.isArray(st.settings.kinds) || !st.settings.kinds.length) st.settings.kinds = P.defaultSettings().kinds;
+    if (!Array.isArray(st.reminders)) st.reminders = [];
     return st;
   };
 

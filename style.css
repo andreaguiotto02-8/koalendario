@@ -112,3 +112,9 @@ input.clr{width:44px;height:34px;padding:2px;border-radius:8px}
 div.row[role=button]{cursor:pointer}
 
 .dhrow{display:flex;align-items:center;gap:10px;margin-bottom:6px}.dhrow span{flex:1}.dhrow input{width:80px}
+.row.rem{align-items:center;padding:8px 10px}
+.row.rem .main{cursor:pointer;padding:4px 0}
+.row.rem .main b{font-weight:500;white-space:pre-wrap}
+.remx{flex:none;width:30px;height:30px;border-radius:50%;color:var(--mute);font-size:15px}
+.remadd{display:flex;gap:8px;margin-top:4px}
+.remadd .btn{flex:none;padding:10px 14px}

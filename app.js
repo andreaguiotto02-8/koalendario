@@ -68,6 +68,18 @@
     return '<button class="card" style="display:block;width:100%;text-align:left" data-act="openExam" data-id="' + ex.id + '"><b>' + esc(ex.name) + '</b> <small>· ' + P.fmtDay(ex.date) + ' (' + when + ')</small><div class="prog"><i style="width:' + pr.pct + '%;background:' + ex.color + '"></i></div><small>' + pr.pct + '% completato' + (nxt ? ' · prossima sessione ' + P.fmtDay(nxt.date) + ' alle ' + P.ts(nxt.start) : '') + '</small></button>';
   }
 
+  function remindersHTML() {
+    const rs = state.reminders;
+    let h = '<h2>Promemoria</h2>' + tip('t_promemoria', 'I tuoi promemoria', 'Scrivi qui quello che vuoi ricordarti, una cosa per volta. Tocca il cerchio quando l\'hai fatta, tocca il testo per correggerlo, ✕ per toglierlo. Restano solo su questo telefono.');
+    rs.forEach(r => {
+      h += '<div class="row rem' + (r.done ? ' done' : '') + '"><button class="chk' + (r.done ? ' on' : '') + '" data-act="remToggle" data-id="' + r.id + '" aria-label="' + (r.done ? 'Togli «fatto»' : 'Segna come fatto') + '">' + (r.done ? '✓' : '') + '</button><span class="main" role="button" tabindex="0" data-act="remEdit" data-id="' + r.id + '"><b>' + esc(r.text) + '</b></span><button class="remx" data-act="remDel" data-id="' + r.id + '" aria-label="Togli">✕</button></div>';
+    });
+    if (!rs.length) h += '<div class="empty-note" style="padding:8px">Nessun promemoria.</div>';
+    h += '<div class="remadd"><input id="rem-text" placeholder="Scrivi un promemoria…" enterkeyhint="done" autocomplete="off" maxlength="500"><button class="btn" data-act="remAdd">Aggiungi</button></div>';
+    if (rs.some(r => r.done)) h += '<button class="btn ghost block" data-act="remClear">Togli quelli fatti</button>';
+    return h;
+  }
+
   /* ---------- schermate ---------- */
   function vOggi() {
     const today = ctx.today, plan = ctx.plan;
@@ -82,6 +94,7 @@
     h += '<h2>Oggi</h2>';
     h += items.length ? items.map(itemHTML).join('') : '<div class="empty-note">' + (state.exams.length ? 'Niente in programma per oggi.' : 'Niente in programma. Inizia aggiungendo un esame nella scheda Esami.') + '</div>';
     h += '<button class="btn ghost block" data-act="addEvent" data-d="' + today + '">+ Aggiungi appuntamento</button>';
+    h += remindersHTML();
     const up = state.exams.filter(e => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
     if (up.length) { h += '<h2>I tuoi esami</h2>' + up.map(examCard).join(''); }
     return h;
@@ -156,11 +169,12 @@
     const plan = P.reconcile(state, now);
     save();
     ctx = { now: now, today: P.ds(now), nowMin: now.getHours() * 60 + now.getMinutes(), plan: plan };
-    const y = window.scrollY;
+    const y = window.scrollY, remDraft = $('#rem-text') ? $('#rem-text').value : '';
     const views = { oggi: vOggi, cal: vCal, esami: vEsami, idee: vIdee, opz: vOpz };
     $('#app').innerHTML = '<header class="top"><div class="brand"><img src="icon.svg" alt=""><span>Koalendario</span></div><span class="ver" id="ver">v' + esc(VER) + '</span></header><main>' + views[view]() + '</main><nav class="tabs">' +
       TABS.map(t => '<button class="' + (view === t[0] ? 'on' : '') + '" data-act="tab" data-v="' + t[0] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[t[0]] + '</svg>' + t[1] + '</button>').join('') + '</nav>';
     window.scrollTo(0, y);
+    const ri = $('#rem-text'); if (ri && remDraft) ri.value = remDraft;
   }
 
   /* ---------- finestre ---------- */
@@ -371,6 +385,30 @@
       state.notes.push({ id: P.uid(), type: ideaType, text: t, ts: Date.now(), status: 'nuova' });
       render(); sync(true);
     },
+    remAdd() {
+      const inp = $('#rem-text');
+      if (!inp) return;
+      const lines = inp.value.split('\n').map(l => l.replace(/^\s*(?:[-•*·]\s*)?/, '').trim().slice(0, 500)).filter(Boolean);
+      if (!lines.length) return inp.focus();
+      lines.forEach(t => state.reminders.push({ id: P.uid(), text: t, done: false, ts: Date.now() }));
+      inp.value = ''; render();
+      const n = $('#rem-text'); if (n) n.focus();
+    },
+    remToggle(el) { const r = state.reminders.find(x => x.id === el.dataset.id); if (r) { r.done = !r.done; render(); } },
+    remEdit(el) {
+      const r = state.reminders.find(x => x.id === el.dataset.id);
+      if (!r) return;
+      const t = prompt('Modifica il promemoria', r.text);
+      if (t === null) return;
+      const v = t.trim().slice(0, 500);
+      if (v) { r.text = v; render(); }
+    },
+    remDel(el) { state.reminders = state.reminders.filter(x => x.id !== el.dataset.id); render(); },
+    remClear() {
+      const n = state.reminders.filter(x => x.done).length;
+      if (!confirm('Togliere ' + (n > 1 ? 'i ' + n + ' promemoria fatti' : 'il promemoria fatto') + '?')) return;
+      state.reminders = state.reminders.filter(x => !x.done); render();
+    },
     ideaDel(el) { state.notes = state.notes.filter(n => n.id !== el.dataset.id); render(); sync(true); },
     async connect() {
       const name = $('#lk-name').value.trim(), key = $('#lk-key').value.trim();
@@ -406,6 +444,9 @@
     if (!el || el.disabled) return;
     const f = A[el.dataset.act];
     if (f) { e.preventDefault(); state.usage.actions[el.dataset.act] = (state.usage.actions[el.dataset.act] || 0) + 1; f(el, e); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target && e.target.id === 'rem-text' && !e.isComposing) { e.preventDefault(); state.usage.actions.remAdd = (state.usage.actions.remAdd || 0) + 1; A.remAdd(); }
   });
   document.addEventListener('change', e => {
     const t = e.target;
@@ -497,7 +538,7 @@
       installed: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)),
       version: VER, sentAt: new Date().toISOString(), firstOpen: new Date(u.first).toISOString(), lastOpen: new Date(u.last).toISOString(),
       opens: u.opens, screens: u.screens, actions: u.actions,
-      counts: { events: state.events.length, exams: state.exams.length, topics: topics, sessionsAccepted: state.sessions.filter(x => x.status === 'accepted').length, sessionsDone: state.sessions.filter(x => x.status === 'done').length, notes: state.notes.length, phases: state.settings.phases.length },
+      counts: { events: state.events.length, exams: state.exams.length, topics: topics, sessionsAccepted: state.sessions.filter(x => x.status === 'accepted').length, sessionsDone: state.sessions.filter(x => x.status === 'done').length, notes: state.notes.length, reminders: state.reminders.length, phases: state.settings.phases.length },
       settings: { winStart: state.settings.winStart, winEnd: state.settings.winEnd, maxHours: state.settings.maxHours, dayHours: state.settings.dayHours, maxBlock: state.settings.maxBlock, offDays: state.settings.offDays },
       tipsSeen: Object.keys(state.tutorial), errors: errs
     };
