@@ -1,5 +1,15 @@
 [
  {
+  "ver": "1.10.0",
+  "il": "2026-12-02",
+  "cosa": [
+   "Nuovo aspetto scuro, più semplice da leggere.",
+   "Nel Calendario e in Oggi segni una sessione come fatta con un solo tocco sul cerchio.",
+   "Le Opzioni sono più corte: le voci meno usate si aprono con un tocco.",
+   "Testi più brevi. Niente è stato tolto."
+  ]
+ },
+ {
   "ver": "1.9.0",
   "il": "2026-12-02",
   "cosa": [

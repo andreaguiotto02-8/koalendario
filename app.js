@@ -32,7 +32,7 @@
 
   function tip(k, title, text) {
     if (state.tutorial[k]) return '';
-    return '<div class="tip"><b>' + esc(title) + '</b><p>' + esc(text) + '</p><button class="btn ghost" data-act="tipOk" data-k="' + k + '">Ho capito</button></div>';
+    return '<div class="tip"><b>' + esc(title) + '</b><p>' + esc(text) + '</p><button data-act="tipOk" data-k="' + k + '">Ho capito</button></div>';
   }
   const isDone = (id, d) => !!(state.evDone && state.evDone[id + '|' + d]);
   function setDone(id, d, v) { state.evDone = state.evDone || {}; if (v) state.evDone[id + '|' + d] = true; else delete state.evDone[id + '|' + d]; }
@@ -59,32 +59,33 @@
     const s = it.s, u = ctx.plan.units[s.unitKey], ex = u && examById(u.examId);
     if (!u) return '';
     const lab = { proposed: 'Proposta', accepted: 'Confermata', done: 'Fatto ✓' }[s.status];
-    return '<button class="row ses ' + s.status + '" data-act="openSession" data-sid="' + s.id + '"><span class="time">' + P.ts(s.start) + '<small>' + P.ts(s.end) + '</small></span><span class="bar" style="background:' + (ex ? ex.color : '') + '"></span><span class="main"><b>' + esc(P.unitLabel(u)) + '</b><small>' + esc(ex ? ex.name : '') + ' · ' + P.hm(s.end - s.start) + '</small><span class="badge">' + lab + '</span></span></button>';
+    const dn = s.status === 'done';
+    return '<div class="row ses ' + s.status + '" role="button" tabindex="0" data-act="openSession" data-sid="' + s.id + '"><span class="time">' + P.ts(s.start) + '<small>' + P.ts(s.end) + '</small></span><span class="bar" style="background:' + (ex ? ex.color : '') + '"></span><span class="main"><b>' + esc(P.unitLabel(u)) + '</b><small>' + esc(ex ? ex.name : '') + ' · ' + P.hm(s.end - s.start) + '</small><span class="pill">' + lab + '</span></span><button class="chk' + (dn ? ' on' : '') + '" data-act="sesChk" data-sid="' + s.id + '" aria-label="' + (dn ? 'Togli «fatto»' : 'Segna come fatto') + '">' + (dn ? '✓' : '') + '</button></div>';
   }
   function examCard(ex) {
     const pr = P.examProgress(state, ex), left = P.diffDays(ctx.today, ex.date);
     const nxt = ctx.plan.sessions.find(x => { const u = ctx.plan.units[x.unitKey]; return u && u.examId === ex.id && x.status !== 'done' && (x.date > ctx.today || (x.date === ctx.today && x.end > ctx.nowMin)); });
     const when = left < 0 ? 'passato' : left === 0 ? 'oggi' : left === 1 ? 'domani' : 'tra ' + left + ' giorni';
-    return '<button class="card" style="display:block;width:100%;text-align:left" data-act="openExam" data-id="' + ex.id + '"><b>' + esc(ex.name) + '</b> <small>· ' + P.fmtDay(ex.date) + ' (' + when + ')</small><div class="prog"><i style="width:' + pr.pct + '%;background:' + ex.color + '"></i></div><small>' + pr.pct + '% completato' + (nxt ? ' · prossima sessione ' + P.fmtDay(nxt.date) + ' alle ' + P.ts(nxt.start) : '') + '</small></button>';
+    return '<button class="card" style="display:block;width:100%;text-align:left" data-act="openExam" data-id="' + ex.id + '"><span class="dot" style="background:' + ex.color + '"></span><b>' + esc(ex.name) + '</b> <small>· ' + P.fmtDay(ex.date) + ' (' + when + ')</small><div class="prog"><i style="width:' + pr.pct + '%"></i></div><small>' + pr.pct + '% completato' + (nxt ? ' · prossima sessione ' + P.fmtDay(nxt.date) + ' alle ' + P.ts(nxt.start) : '') + '</small></button>';
   }
 
   function remindersHTML() {
     const rs = state.reminders;
-    let h = '<h2>Promemoria</h2>' + tip('t_promemoria', 'I tuoi promemoria', 'Scrivi qui quello che vuoi ricordarti, una cosa per volta. Tocca il cerchio quando l\'hai fatta, tocca il testo per correggerlo, ✕ per toglierlo. Restano solo su questo telefono.');
+    let h = '<h2>Promemoria</h2>' + tip('t_promemoria', 'I tuoi promemoria', 'Scrivi una cosa per volta. Cerchio = fatta, testo = correggi, ✕ = togli. Restano solo su questo telefono.');
     rs.forEach(r => {
       h += '<div class="row rem' + (r.done ? ' done' : '') + '"><button class="chk' + (r.done ? ' on' : '') + '" data-act="remToggle" data-id="' + r.id + '" aria-label="' + (r.done ? 'Togli «fatto»' : 'Segna come fatto') + '">' + (r.done ? '✓' : '') + '</button><span class="main" role="button" tabindex="0" data-act="remEdit" data-id="' + r.id + '"><b>' + esc(r.text) + '</b></span><button class="remx" data-act="remDel" data-id="' + r.id + '" aria-label="Togli">✕</button></div>';
     });
     if (!rs.length) h += '<div class="empty-note" style="padding:8px">Nessun promemoria.</div>';
-    h += '<div class="remadd"><input id="rem-text" placeholder="Scrivi un promemoria…" enterkeyhint="done" autocomplete="off" maxlength="500"><button class="btn" data-act="remAdd">Aggiungi</button></div>';
-    if (rs.some(r => r.done)) h += '<button class="btn ghost block" data-act="remClear">Togli quelli fatti</button>';
+    h += '<div class="remadd"><input id="rem-text" placeholder="Scrivi un promemoria…" enterkeyhint="done" autocomplete="off" maxlength="500"><button data-act="remAdd">Aggiungi</button></div>';
+    if (rs.some(r => r.done)) h += '<button class="block" data-act="remClear">Togli quelli fatti</button>';
     return h;
   }
 
   /* ---------- schermate ---------- */
   function vOggi() {
     const today = ctx.today, plan = ctx.plan;
-    let h = tip('t_oggi', 'Come funziona', 'Qui vedi la tua giornata: appuntamenti e sessioni di studio. Le sessioni con il bordo tratteggiato sono proposte dall\'app: toccane una per accettarla, segnarla come fatta o spostarla. Più in basso trovi a che punto sei con ogni esame.');
-    h = '<div class="welcome">Benvenuta in Koalendario, il calendario dei koala ben organizzati 🐨</div>' + h + '<h1>' + P.fullDay(today) + '</h1>';
+    let h = tip('t_oggi', 'Come funziona', 'Qui c\'è la tua giornata. Tocca il cerchio per segnare una cosa come fatta; tocca la riga per accettarla o spostarla. Il bordo tratteggiato è una proposta dell\'app.');
+    h = '<div class="welcome">Benvenuta, koala organizzata 🐨</div>' + h + '<h1>' + P.fullDay(today) + '</h1>';
     state.notices.forEach(n => { h += '<div class="notice"><span>' + esc(n.text) + '</span><button data-act="dismiss" data-id="' + n.id + '" aria-label="Chiudi">✕</button></div>'; });
     plan.warnings.forEach(w => {
       const ex = examById(w.examId);
@@ -93,7 +94,7 @@
     const items = dayItems(today);
     h += '<h2>Oggi</h2>';
     h += items.length ? items.map(itemHTML).join('') : '<div class="empty-note">' + (state.exams.length ? 'Niente in programma per oggi.' : 'Niente in programma. Inizia aggiungendo un esame nella scheda Esami.') + '</div>';
-    h += '<button class="btn ghost block" data-act="addEvent" data-d="' + today + '">+ Aggiungi appuntamento</button>';
+    h += '<button class="pri block" data-act="addEvent" data-d="' + today + '">+ Aggiungi appuntamento</button>';
     h += remindersHTML();
     const up = state.exams.filter(e => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
     if (up.length) { h += '<h2>I tuoi esami</h2>' + up.map(examCard).join(''); }
@@ -102,7 +103,7 @@
   function vCal() {
     const parts = calMonth.split('-').map(Number), y = parts[0], m = parts[1];
     const first = y + '-' + P.pad(m) + '-01', lead = P.wd(first), dim = new Date(y, m, 0).getDate();
-    let h = tip('t_cal', 'Il calendario', 'Tocca un giorno per vedere cosa c\'è e aggiungere un appuntamento. I puntini indicano: rosso = esame, verde = studio; gli appuntamenti hanno il colore del loro tipo.');
+    let h = tip('t_cal', 'Il calendario', 'Tocca un giorno per vederlo. Puntini: rosso = esame, verde = studio, gli altri hanno il colore del loro tipo.');
     h += '<div class="cal-head"><button data-act="calPrev" aria-label="Mese precedente">‹</button><b>' + P.MESI[m - 1] + ' ' + y + '</b><button data-act="calNext" aria-label="Mese successivo">›</button></div>';
     h += '<div class="grid">' + P.WD_SHORT.map(n => '<div class="dow">' + n + '</div>').join('');
     for (let i = 0; i < lead; i++) h += '<div class="cell empty"></div>';
@@ -114,55 +115,60 @@
     h += '</div><h2>' + P.fullDay(selDay) + '</h2>';
     const items = dayItems(selDay);
     h += items.length ? items.map(itemHTML).join('') : '<div class="empty-note">Niente in programma.</div>';
-    h += '<button class="btn ghost block" data-act="addEvent" data-d="' + selDay + '">+ Aggiungi appuntamento</button>';
+    h += '<button class="pri block" data-act="addEvent" data-d="' + selDay + '">+ Aggiungi appuntamento</button>';
     return h;
   }
   function vEsami() {
-    let h = tip('t_esami', 'I tuoi esami', 'Aggiungi un esame con la data e gli argomenti da studiare (scrivi le pagine se le sai). L\'app calcola da sola quando studiare ogni argomento, negli spazi liberi tra i tuoi impegni.');
+    let h = tip('t_esami', 'I tuoi esami', 'Aggiungi nome, data e argomenti: l\'app trova da sola quando studiarli.');
     h += '<h1>Esami</h1>';
     const up = state.exams.filter(e => e.date >= ctx.today).sort((a, b) => a.date.localeCompare(b.date));
     const past = state.exams.filter(e => e.date < ctx.today).sort((a, b) => b.date.localeCompare(a.date));
     h += up.length ? up.map(examCard).join('') : '<div class="empty-note">Nessun esame in programma.</div>';
-    h += '<button class="btn block" data-act="addExam">+ Nuovo esame</button>';
+    h += '<button class="pri block" data-act="addExam">+ Nuovo esame</button>';
     if (past.length) h += '<h2>Passati</h2>' + past.map(examCard).join('');
     return h;
   }
   function vIdee() {
-    let h = tip('t_idee', 'Idee e problemi', 'Scrivi qui cosa vorresti aggiungere all\'app, cosa cambieresti o cosa non funziona. Serve a migliorare Koalendario.');
+    let h = tip('t_idee', 'Idee e problemi', 'Scrivi cosa vorresti, cosa cambieresti o cosa non va.');
     h += '<h1>Idee e problemi</h1>' + (getLink() ? '' : '<div class="notice"><span>Questo telefono non è ancora collegato: le tue idee restano qui finché non lo colleghi da Opzioni → Collegamento.</span></div>') + '<div class="chips" id="ideaTypes">';
     [['funzione', 'Funzione nuova'], ['cambio', 'Cambiare qualcosa'], ['problema', 'Problema']].forEach(t => { h += '<button class="chip' + (ideaType === t[0] ? ' on' : '') + '" data-act="ideaType" data-t="' + t[0] + '">' + t[1] + '</button>'; });
-    h += '</div><label class="f">Scrivi qui</label><textarea id="idea-text" placeholder="Es. Vorrei vedere una vista settimanale…"></textarea><div id="f-err" class="err"></div><button class="btn block" data-act="ideaSend">Invia</button>';
+    h += '</div><label class="f">Scrivi qui</label><textarea id="idea-text" placeholder="Es. Vorrei vedere una vista settimanale…"></textarea><div id="f-err" class="err"></div><button class="pri block" data-act="ideaSend">Invia</button>';
     if (state.notes.length) {
       h += '<h2>Quello che hai scritto</h2>';
       state.notes.slice().reverse().forEach(n => {
         const d = new Date(n.ts);
-        h += '<div class="card"><span class="badge">' + ({ funzione: 'Funzione nuova', cambio: 'Cambiare qualcosa', problema: 'Problema' }[n.type] || n.type) + '</span> <small>' + P.fmtDay(P.ds(d)) + '</small><p style="margin:6px 0 0;white-space:pre-wrap">' + esc(n.text) + '</p>' + replyBadge(n) + '<button class="mute" style="font-size:13px;margin-top:6px" data-act="ideaDel" data-id="' + n.id + '">Elimina</button></div>';
+        h += '<div class="card"><span class="pill">' + ({ funzione: 'Funzione nuova', cambio: 'Cambiare qualcosa', problema: 'Problema' }[n.type] || n.type) + '</span> <small>' + P.fmtDay(P.ds(d)) + '</small><p style="margin:6px 0 0;white-space:pre-wrap">' + esc(n.text) + '</p>' + replyBadge(n) + '<button class="mute" style="font-size:13px;margin-top:6px" data-act="ideaDel" data-id="' + n.id + '">Elimina</button></div>';
       });
     }
     return h;
   }
+  const openDet = new Set();
+  const det = (id, title, body) => '<details class="det" data-dt="' + id + '"' + (openDet.has(id) ? ' open' : '') + '><summary>' + esc(title) + '</summary>' + body + '</details>';
+  document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.dt) { if (d.open) openDet.add(d.dataset.dt); else openDet.delete(d.dataset.dt); } }, true);
   function vOpz() {
     const s = state.settings;
-    let h = tip('t_opz', 'Le opzioni', 'Qui decidi quando puoi studiare, quante ore al massimo al giorno e le fasi del tuo metodo di studio. Puoi cambiare i nomi, aggiungere o togliere fasi: l\'app si adatta. Nella sezione Collegamento metti il nome del telefono e la chiave che ti dà Otto.');
+    let h = tip('t_opz', 'Le opzioni', 'Qui scegli quando e quanto studiare. Il resto è nelle voci qui sotto: toccane una per aprirla.');
     h += '<h1>Opzioni</h1><h2>Quando studi</h2><div class="card"><div class="two"><div><label class="f" style="margin-top:0">Dalle</label><input type="time" data-s="winStart" value="' + s.winStart + '"></div><div><label class="f" style="margin-top:0">Alle</label><input type="time" data-s="winEnd" value="' + s.winEnd + '"></div></div>';
     h += '<label class="f">Ore di studio al giorno, di solito</label><input type="number" inputmode="decimal" step="0.5" min="1" max="12" data-s="maxHours" value="' + s.maxHours + '">';
-    h += '<label class="f">Ore di studio giorno per giorno</label><p class="mute" style="margin:0 0 8px">Lascia vuoto per usare le ore di solito, scrivi 0 per un giorno senza studio. Gli appuntamenti del giorno si tolgono da queste ore (il lavoro no: usa la riga «Nei giorni di lavoro» qui sotto).</p>';
+    h += '<label class="f">Durata di una sessione (minuti)</label><input type="number" inputmode="numeric" step="5" min="30" max="240" data-s="maxBlock" value="' + s.maxBlock + '">';
+    h += '<label class="f">Giorni senza studio</label><div class="chips">' + P.WD_SHORT.map((n, i) => '<button class="chip' + (s.offDays.indexOf(i) >= 0 ? ' on' : '') + '" data-act="offDay" data-i="' + i + '">' + n + '</button>').join('') + '</div></div>';
+    let dh = '<p class="mu" style="margin:0 0 8px">Lascia vuoto per usare le ore di solito, scrivi 0 per un giorno senza studio. Il lavoro non si toglie da queste ore: usa «Nei giorni di lavoro».</p>';
     ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'].forEach((n, i) => {
       const v = s.dayHours && typeof s.dayHours[i] === 'number' ? s.dayHours[i] : '';
-      h += '<div class="dhrow"><span>' + n + '</span><input type="number" inputmode="decimal" step="0.5" min="0" max="12" data-dh="' + i + '" placeholder="' + s.maxHours + '" value="' + v + '"><small>ore</small></div>';
+      dh += '<div class="dhrow"><span>' + n + '</span><input type="number" inputmode="decimal" step="0.5" min="0" max="12" data-dh="' + i + '" placeholder="' + s.maxHours + '" value="' + v + '"><small>ore</small></div>';
     });
-    h += '<div class="dhrow"><span>Nei giorni di lavoro, al massimo</span><input type="number" inputmode="decimal" step="0.5" min="0" max="12" data-wh="1" placeholder="—" value="' + (typeof s.workHours === 'number' ? s.workHours : '') + '"><small>ore</small></div><p class="mute" style="margin:4px 0 0;font-size:13px">Vale solo nei giorni in cui hai un appuntamento di tipo «Lavoro», anche quando comincerai a lavorare tra qualche mese. Vuoto = come gli altri giorni.</p>';
-    h += '<label class="f">Durata di una sessione (minuti)</label><input type="number" inputmode="numeric" step="5" min="30" max="240" data-s="maxBlock" value="' + s.maxBlock + '"><p class="mute" style="margin:4px 0 0;font-size:13px">Le sessioni durano così; un argomento più corto ha una sessione più corta, e un piccolo avanzo si unisce all\'ultima sessione invece di crearne una da pochi minuti.</p>';
-    h += '<label class="f">Giorni senza studio</label><div class="chips">' + P.WD_SHORT.map((n, i) => '<button class="chip' + (s.offDays.indexOf(i) >= 0 ? ' on' : '') + '" data-act="offDay" data-i="' + i + '">' + n + '</button>').join('') + '</div></div>';
-    h += '<h2>Le fasi del tuo metodo</h2><p class="mute" style="margin:0 0 8px">Ogni argomento passa da queste fasi, in ordine. «Minuti per pagina» serve all\'app per calcolare il tempo. Se spunti «Si ripete», la fase torna anche nei passaggi successivi.</p>';
+    dh += '<div class="dhrow"><span>Nei giorni di lavoro, al massimo</span><input type="number" inputmode="decimal" step="0.5" min="0" max="12" data-wh="1" placeholder="—" value="' + (typeof s.workHours === 'number' ? s.workHours : '') + '"><small>ore</small></div><p class="mu small">Vale nei giorni con un appuntamento di tipo «Lavoro». Vuoto = come gli altri giorni.</p>';
+    h += det('ore', 'Ore giorno per giorno', dh);
+    let fh = '<p class="mu">Ogni argomento passa da queste fasi, in ordine. «Si ripete» = la fase torna nei passaggi successivi.</p>';
     s.phases.forEach((p, i) => {
-      h += '<div class="phrow"><input data-ph="' + p.id + '" data-f="name" value="' + esc(p.name) + '"><div class="two" style="margin-top:8px;align-items:center"><div class="inline"><input style="width:80px" type="number" inputmode="decimal" step="0.5" min="0.5" data-ph="' + p.id + '" data-f="minPerPage" value="' + p.minPerPage + '"><small>min/pagina</small></div><div class="inline"><input type="checkbox" id="rp' + p.id + '" data-ph="' + p.id + '" data-f="repeat"' + (p.repeat ? ' checked' : '') + '><label for="rp' + p.id + '" style="font-size:14px">Si ripete</label></div></div>';
-      h += '<div class="btns" style="margin-top:8px"><button class="btn ghost" data-act="phUp" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="btn ghost" data-act="phDn" data-i="' + i + '"' + (i === s.phases.length - 1 ? ' disabled' : '') + '>↓</button><button class="btn danger" data-act="phDel" data-i="' + i + '">Togli</button></div></div>';
+      fh += '<div class="phrow"><input data-ph="' + p.id + '" data-f="name" value="' + esc(p.name) + '"><div class="two" style="margin-top:8px;align-items:center"><div class="inline"><input style="width:80px" type="number" inputmode="decimal" step="0.5" min="0.5" data-ph="' + p.id + '" data-f="minPerPage" value="' + p.minPerPage + '"><small>min/pagina</small></div><div class="inline"><input type="checkbox" id="rp' + p.id + '" data-ph="' + p.id + '" data-f="repeat"' + (p.repeat ? ' checked' : '') + '><label for="rp' + p.id + '" style="font-size:14px">Si ripete</label></div></div>';
+      fh += '<div class="btns" style="margin-top:8px"><button data-act="phUp" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button><button data-act="phDn" data-i="' + i + '"' + (i === s.phases.length - 1 ? ' disabled' : '') + '>↓</button><button class="ko" data-act="phDel" data-i="' + i + '">Togli</button></div></div>';
     });
-    h += '<button class="btn ghost block" data-act="phAdd">+ Aggiungi fase</button>';
-    h += notifySection();
-    h += linkSection();
-    h += '<h2>Altro</h2><button class="btn ghost block" data-act="news">Novità</button><button class="btn ghost block" data-act="resetTips">Rivedi i suggerimenti</button><p class="mute" style="text-align:center;margin-top:18px">Koalendario · versione ' + esc(VER) + '</p>';
+    fh += '<button class="block" data-act="phAdd">+ Aggiungi fase</button>';
+    h += det('fasi', 'Le fasi del tuo metodo', fh);
+    h += det('avvisi', 'Avvisi', notifySection());
+    h += det('link', 'Collegamento', linkSection());
+    h += '<div class="btns"><button data-act="news">Novità</button><button data-act="resetTips">Rivedi i suggerimenti</button></div><p class="mu num" style="text-align:center;margin-top:18px">Koalendario · versione ' + esc(VER) + '</p>';
     return h;
   }
 
@@ -173,8 +179,9 @@
     ctx = { now: now, today: P.ds(now), nowMin: now.getHours() * 60 + now.getMinutes(), plan: plan };
     const y = window.scrollY, remDraft = $('#rem-text') ? $('#rem-text').value : '';
     const views = { oggi: vOggi, cal: vCal, esami: vEsami, idee: vIdee, opz: vOpz };
-    $('#app').innerHTML = '<header class="top"><div class="brand"><img src="icon.svg" alt=""><span>Koalendario</span></div><span class="ver" id="ver">v' + esc(VER) + '</span></header><main>' + views[view]() + '</main><nav class="tabs">' +
-      TABS.map(t => '<button class="' + (view === t[0] ? 'on' : '') + '" data-act="tab" data-v="' + t[0] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[t[0]] + '</svg>' + t[1] + '</button>').join('') + '</nav>';
+    $('#app').innerHTML = '<header class="top"><span class="logo">Koalendario</span><small class="mu num" id="ver">v' + esc(VER) + '</small><nav>' +
+      TABS.map(t => '<button' + (view === t[0] ? ' class="act" aria-current="page"' : '') + ' data-act="tab" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</nav></header><main>' + views[view]() + '</main><nav class="barra">' +
+      TABS.map(t => '<button class="tab" data-act="tab" data-v="' + t[0] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[t[0]] + '</svg>' + t[1] + '</button>').join('') + '</nav>';
     window.scrollTo(0, y);
     const ri = $('#rem-text'); if (ri && remDraft) ri.value = remDraft;
     writeDayCache(); updateBadge();
@@ -197,7 +204,7 @@
     const days = e.days && e.days.length ? e.days : [P.wd(e.date)];
     currentSheet = { type: 'event', id: id, date: date, od: od };
     openSheet(id ? 'Modifica appuntamento' : 'Nuovo appuntamento',
-      (id && od ? '<button class="btn ' + (isDone(id, od) ? 'ghost' : '') + ' block" data-act="evDoneSheet" data-id="' + id + '" data-d="' + od + '">' + (isDone(id, od) ? 'Annulla «fatto»' : '✓ Segna come fatto') + (e.repeat && e.repeat !== 'none' ? ' (' + P.fmtDay(od) + ')' : '') + '</button>' : '') + tip('t_event2', 'Come si usa', 'Quando hai fatto un appuntamento, spunta il cerchio a destra: sul calendario resta barrato. Scrivi cosa è e quando. Per il lavoro scegli «Ogni settimana» e spunta i giorni: l\'app metterà lo studio negli altri momenti. Se aggiungi un impegno sopra una sessione già confermata, la sposto io.') +
+      (id && od ? '<button class="' + (isDone(id, od) ? '' : 'pri ') + 'block" data-act="evDoneSheet" data-id="' + id + '" data-d="' + od + '">' + (isDone(id, od) ? 'Annulla «fatto»' : '✓ Segna come fatto') + (e.repeat && e.repeat !== 'none' ? ' (' + P.fmtDay(od) + ')' : '') + '</button>' : '') + tip('t_event2', 'Come si usa', 'Per il lavoro scegli «Ogni settimana» e i giorni: lo studio va negli altri momenti. Se copri una sessione confermata, la sposto io.') +
       '<label class="f">Titolo</label><input id="f-title" value="' + esc(e.title) + '" placeholder="Es. Dentista, Lavoro…">' +
       '<label class="f">Tipo</label><select id="f-kind" data-prev="' + esc(kind(e.kind).id) + '">' + KINDS().map(k => '<option value="' + esc(k.id) + '"' + (e.kind === k.id ? ' selected' : '') + '>' + esc(k.name) + '</option>').join('') + '<option value="__kinds">＋ Aggiungi o modifica i tipi…</option></select>' +
       '<label class="f">Data</label><input id="f-date" type="date" value="' + e.date + '">' +
@@ -206,7 +213,7 @@
       '<label class="f">Si ripete</label><select id="f-rep">' + [['none', 'Mai'], ['daily', 'Ogni giorno'], ['weekly', 'Ogni settimana'], ['monthly', 'Ogni mese']].map(r => '<option value="' + r[0] + '"' + ((e.repeat || 'none') === r[0] ? ' selected' : '') + '>' + r[1] + '</option>').join('') + '</select>' +
       '<div id="f-days"' + (e.repeat === 'weekly' ? '' : ' hidden') + '><label class="f">Nei giorni</label><div class="chips">' + P.WD_SHORT.map((n, i) => '<button type="button" class="chip' + (days.indexOf(i) >= 0 ? ' on' : '') + '" data-act="toggleDay" data-i="' + i + '">' + n + '</button>').join('') + '</div></div>' +
       '<div id="f-until"' + (e.repeat && e.repeat !== 'none' ? '' : ' hidden') + '><label class="f">Fino al (facoltativo)</label><input id="f-untilv" type="date" value="' + (e.until || '') + '"></div>' +
-      '<div id="f-err" class="err"></div><div class="btns"><button class="btn" data-act="saveEvent" data-id="' + (id || '') + '">Salva</button>' + (id ? '<button class="btn danger" data-act="delEvent" data-id="' + id + '">Elimina</button>' : '') + '</div>');
+      '<div id="f-err" class="err"></div><div class="btns"><button class="pri" data-act="saveEvent" data-id="' + (id || '') + '">Salva</button>' + (id ? '<button class="ko" data-act="delEvent" data-id="' + id + '">Elimina</button>' : '') + '</div>');
   }
   function collectEvent() {
     const days = Array.prototype.map.call(document.querySelectorAll('#f-days .chip.on'), b => +b.dataset.i);
@@ -215,14 +222,14 @@
   }
   function kindsSheet(st, keep) {
     currentSheet = { type: 'kinds', st: st };
-    let b = tip('t_kinds', 'I tipi di appuntamento', 'Ogni tipo ha il suo colore, che vedrai nel calendario. Cambia il nome, scegli un colore dalla lista (o dal selettore a destra) e aggiungi nuovi tipi quando ti servono.');
+    let b = tip('t_kinds', 'I tipi di appuntamento', 'Ogni tipo ha il suo colore nel calendario. Cambia nome e colore, o aggiungine uno.');
     KINDS().forEach(k => {
       b += '<div class="phrow"><input data-kn="' + esc(k.id) + '" data-f="name" value="' + esc(k.name) + '"><div class="sws">' +
         SWATCHES.map(c => '<button type="button" class="sw' + (c.toLowerCase() === k.c.toLowerCase() ? ' on' : '') + '" style="background:' + c + '" data-act="kindColor" data-id="' + esc(k.id) + '" data-c="' + c + '" aria-label="Colore"></button>').join('') +
         '<input class="clr" type="color" data-kn="' + esc(k.id) + '" data-f="color" value="' + esc(k.c) + '"></div>' +
-        '<div class="btns" style="margin-top:8px"><button class="btn danger" data-act="kindDel" data-id="' + esc(k.id) + '"' + (KINDS().length <= 1 ? ' disabled' : '') + '>Elimina</button></div></div>';
+        '<div class="btns" style="margin-top:8px"><button class="ko" data-act="kindDel" data-id="' + esc(k.id) + '"' + (KINDS().length <= 1 ? ' disabled' : '') + '>Elimina</button></div></div>';
     });
-    b += '<button class="btn ghost block" data-act="kindAdd">+ Nuovo tipo</button><div class="btns"><button class="btn" data-act="kindsDone">Fatto</button></div>';
+    b += '<button class="block" data-act="kindAdd">+ Nuovo tipo</button><div class="btns"><button class="pri" data-act="kindsDone">Fatto</button></div>';
     openSheet('Tipi di appuntamento', b, keep);
   }
   function topicRow(t) {
@@ -233,16 +240,16 @@
     const e = ex || { name: '', date: '', topics: [], phases: null };
     currentSheet = { type: 'examform', id: id };
     openSheet(id ? 'Modifica esame' : 'Nuovo esame',
-      tip('t_examform2', 'Come si compila', 'Scrivi il nome e la data dell\'esame. Gli argomenti puoi farli leggere all\'app da un file di appunti (PDF o testo) oppure scriverli tu, con le pagine se le sai. Togli la spunta alle fasi di studio che per questo esame non ti servono. «Passaggi» sono le volte che vuoi passare su un argomento.') +
+      tip('t_examform2', 'Come si compila', 'Nome e data bastano. Gli argomenti puoi farli leggere da un file (PDF o testo) o scriverli tu. «Passaggi» = quante volte ripassi un argomento.') +
       '<label class="f">Nome dell\'esame</label><input id="f-name" value="' + esc(e.name) + '" placeholder="Es. Anatomia">' +
       '<label class="f">Data dell\'esame</label><input id="f-date" type="date" value="' + e.date + '">' +
       '<label class="f">Comincia a studiare dal (facoltativo)</label><input id="f-from" type="date" value="' + (e.startFrom || '') + '"><p class="mute" style="margin:4px 0 0;font-size:13px">Lascia vuoto per cominciare subito. Utile per un esame lontano: prima dell\'inizio l\'app non mette sessioni.</p>' +
       '<label class="f">Fasi di studio per questo esame</label><div class="chips" id="f-phases">' + state.settings.phases.map(p => '<button type="button" class="chip' + (!Array.isArray(e.phases) || e.phases.indexOf(p.id) >= 0 ? ' on' : '') + '" data-act="toggleDay" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
-      '<label class="f">Hai gli appunti in un file?</label><button class="btn ghost block" data-act="pickFile">Leggi gli argomenti da un file (PDF o testo)</button><input type="file" id="f-file" accept=".pdf,application/pdf,.txt,text/plain" hidden><div id="f-imp" class="imp"></div>' +
+      '<label class="f">Hai gli appunti in un file?</label><button class="block" data-act="pickFile">Leggi gli argomenti da un file (PDF o testo)</button><input type="file" id="f-file" accept=".pdf,application/pdf,.txt,text/plain" hidden><div id="f-imp" class="imp"></div>' +
       '<label class="f">Argomenti</label><div class="trow"><small>Argomento</small><small>Pagine</small><small>Passaggi</small><span></span></div><div id="f-topics">' + (e.topics.length ? e.topics : [{ id: '', name: '', pages: '', passes: 1 }]).map(topicRow).join('') + '</div>' +
-      '<button class="btn ghost block" data-act="addTopicRow">+ Aggiungi argomento</button>' +
-      '<label class="f">Oppure incolla un elenco (uno per riga, con le pagine alla fine)</label><textarea id="f-bulk" placeholder="Ossa 30&#10;Muscoli 45"></textarea><button class="btn ghost block" data-act="bulkAdd">Aggiungi dall\'elenco</button>' +
-      '<div id="f-err" class="err"></div><div class="btns"><button class="btn" data-act="saveExam" data-id="' + (id || '') + '">Salva</button></div>');
+      '<button class="block" data-act="addTopicRow">+ Aggiungi argomento</button>' +
+      '<label class="f">Oppure incolla un elenco (uno per riga, con le pagine alla fine)</label><textarea id="f-bulk" placeholder="Ossa 30&#10;Muscoli 45"></textarea><button class="block" data-act="bulkAdd">Aggiungi dall\'elenco</button>' +
+      '<div id="f-err" class="err"></div><div class="btns"><button class="pri" data-act="saveExam" data-id="' + (id || '') + '">Salva</button></div>');
   }
   function examSheet(id, keep) {
     const ex = examById(id);
@@ -250,13 +257,13 @@
     currentSheet = { type: 'exam', id: id };
     const pr = P.examProgress(state, ex), units = P.unitsForExam(state, ex), left = P.diffDays(ctx.today, ex.date);
     const warn = ctx.plan.warnings.find(w => w.examId === id);
-    let b = tip('t_examdetail', 'Il piano dell\'esame', 'Tocca una fase per segnarla come completata: l\'app ricalcola il resto. Le sessioni di studio le trovi nella scheda Oggi e nel Calendario.');
-    b += '<p>' + P.fullDay(ex.date) + ' · ' + (left < 0 ? 'passato' : left === 0 ? 'oggi' : left === 1 ? 'domani' : 'tra ' + left + ' giorni') + (ex.startFrom && ex.startFrom > ctx.today ? ' · lo studio comincia ' + P.fmtDay(ex.startFrom) : '') + '</p><div class="prog"><i style="width:' + pr.pct + '%;background:' + ex.color + '"></i></div><small>' + pr.pct + '% completato · ' + P.hm(pr.done) + ' su ' + P.hm(pr.total) + '</small>';
+    let b = tip('t_examdetail', 'Il piano dell\'esame', 'Tocca una fase per segnarla come fatta: il resto si ricalcola.');
+    b += '<p>' + P.fullDay(ex.date) + ' · ' + (left < 0 ? 'passato' : left === 0 ? 'oggi' : left === 1 ? 'domani' : 'tra ' + left + ' giorni') + (ex.startFrom && ex.startFrom > ctx.today ? ' · lo studio comincia ' + P.fmtDay(ex.startFrom) : '') + '</p><div class="prog"><i style="width:' + pr.pct + '%"></i></div><small>' + pr.pct + '% completato · ' + P.hm(pr.done) + ' su ' + P.hm(pr.total) + '</small>';
     if (warn) b += '<div class="warn" style="margin-top:10px"><span>Mancano circa ' + P.hm(warn.missing) + ' di studio prima dell\'esame. Libera qualche giornata o riduci gli argomenti.</span></div>';
     if (!ex.topics.length) b += '<div class="empty-note">Nessun argomento: aggiungili con «Modifica».</div>';
     ex.topics.forEach(t => {
       b += '<div class="card" style="margin-top:12px"><b>' + esc(t.name) + '</b> <small>' + (t.pages ? t.pages + ' pag. · ' : '') + (t.passes || 1) + ' passagg' + ((t.passes || 1) > 1 ? 'i' : 'io') + '</small>';
-      if (ex.topics.length > 1) b += '<div class="btns" style="margin-top:8px"><button class="btn ghost" data-act="topicFirst" data-ex="' + id + '" data-t="' + esc(t.id) + '">Studialo prima</button><button class="btn ghost" data-act="topicLast" data-ex="' + id + '" data-t="' + esc(t.id) + '">Salta per ora</button></div>';
+      if (ex.topics.length > 1) b += '<div class="btns" style="margin-top:8px"><button data-act="topicFirst" data-ex="' + id + '" data-t="' + esc(t.id) + '">Studialo prima</button><button data-act="topicLast" data-ex="' + id + '" data-t="' + esc(t.id) + '">Salta per ora</button></div>';
       for (let p = 1; p <= (t.passes || 1); p++) {
         const us = units.filter(u => u.topicId === t.id && u.pass === p);
         if (!us.length) continue;
@@ -265,7 +272,7 @@
       }
       b += '</div>';
     });
-    b += '<div class="btns"><button class="btn ghost" data-act="editExam" data-id="' + id + '">Modifica</button><button class="btn danger" data-act="delExam" data-id="' + id + '">Elimina</button></div>';
+    b += '<div class="btns"><button data-act="editExam" data-id="' + id + '">Modifica</button><button class="ko" data-act="delExam" data-id="' + id + '">Elimina</button></div>';
     openSheet(ex.name, b, keep);
   }
   function sessionSheet(s) {
@@ -274,11 +281,11 @@
     openedSess = Object.assign({}, s);
     currentSheet = { type: 'session' };
     const lab = { proposed: 'Proposta dell\'app', accepted: 'Confermata', done: 'Fatto ✓' }[s.status];
-    let b = tip('t_session', 'Cosa puoi fare', 'Accetta = blocchi questa sessione a quell\'orario. Fatto = conta nel tuo progresso. Sposta = scegli un altro spazio libero. Se non fai nulla, la sessione resta una proposta e l\'app la risistema da sola.');
-    b += '<div class="card"><b>' + esc(P.unitLabel(u)) + '</b><br><small>' + esc(ex ? ex.name : '') + '</small><p style="margin:8px 0 4px">' + P.fmtDay(s.date) + ' · ' + P.ts(s.start) + '–' + P.ts(s.end) + ' (' + P.hm(s.end - s.start) + ')</p><span class="badge">' + lab + '</span></div><div class="btns">';
-    if (s.status === 'proposed') b += '<button class="btn" data-act="sesAccept">Accetta</button><button class="btn ghost" data-act="sesDone">Fatto</button><button class="btn ghost" data-act="sesMove">Sposta</button>';
-    else if (s.status === 'accepted') b += '<button class="btn" data-act="sesDone">Fatto</button><button class="btn ghost" data-act="sesMove">Sposta</button><button class="btn ghost" data-act="sesUn">Togli conferma</button>';
-    else b += '<button class="btn ghost" data-act="sesUndo">Annulla «fatto»</button>';
+    let b = tip('t_session', 'Cosa puoi fare', 'Accetta = blocchi l\'orario. Fatto = conta nel progresso. Sposta = altro spazio libero.');
+    b += '<div class="card"><b>' + esc(P.unitLabel(u)) + '</b><br><small>' + esc(ex ? ex.name : '') + '</small><p style="margin:8px 0 4px">' + P.fmtDay(s.date) + ' · ' + P.ts(s.start) + '–' + P.ts(s.end) + ' (' + P.hm(s.end - s.start) + ')</p><span class="pill">' + lab + '</span></div><div class="btns">';
+    if (s.status === 'proposed') b += '<button class="pri" data-act="sesAccept">Accetta</button><button data-act="sesDone">Fatto</button><button data-act="sesMove">Sposta</button>';
+    else if (s.status === 'accepted') b += '<button class="pri" data-act="sesDone">Fatto</button><button data-act="sesMove">Sposta</button><button data-act="sesUn">Togli conferma</button>';
+    else b += '<button data-act="sesUndo">Annulla «fatto»</button>';
     b += '</div>';
     openSheet('Sessione di studio', b);
   }
@@ -302,6 +309,7 @@
     tab(el) { view = el.dataset.v; state.usage.screens[view] = (state.usage.screens[view] || 0) + 1; render(); window.scrollTo(0, 0); },
     tipOk(el) { state.tutorial[el.dataset.k] = true; save(); const t = el.closest('.tip'); if (t) t.remove(); },
     news() { newsSheet(); },
+    newsOk() { hideNews(); },
     dismiss(el) { state.notices = state.notices.filter(n => n.id !== el.dataset.id); render(); },
     closeSheet() { closeSheet(); },
     calPrev() { const p = calMonth.split('-').map(Number); const d = new Date(p[0], p[1] - 2, 1); calMonth = P.ds(d).slice(0, 7); render(); },
@@ -394,6 +402,12 @@
     openSession(el) { const s = ctx.plan.sessions.find(x => x.id === el.dataset.sid); if (s) sessionSheet(s); },
     topicFirst(el) { reorderTopic(el, 'start'); },
     topicLast(el) { reorderTopic(el, 'end'); },
+    sesChk(el) {
+      const s = ctx.plan.sessions.find(x => x.id === el.dataset.sid);
+      if (!s) return;
+      if (s.status === 'done') P.undoDone(state, s.id); else { noteOrder(P.adaptOrder(state, s.unitKey)); P.markDone(state, s); }
+      render();
+    },
     sesAccept() { P.accept(state, openedSess); closeSheet(); render(); },
     sesDone() { noteOrder(P.adaptOrder(state, openedSess.unitKey)); P.markDone(state, openedSess); closeSheet(); render(); },
     sesUn() { P.unaccept(state, openedSess.id); closeSheet(); render(); },
@@ -700,7 +714,7 @@
         /* chi apre l'app per la prima volta non riceve l'avviso: vede le novità in Opzioni */
         if (state.newsSeen || state.usage.opens > 1) {
           state.notices = state.notices.filter(n => String(n.id).indexOf('nv') !== 0);
-          state.notices.push({ id: 'nv' + VER, text: '🆕 Novità della versione ' + VER + ': ' + cur.cosa.join(' '), ts: Date.now() });
+          showNews(cur);
         }
         state.newsSeen = VER;
         save();
@@ -708,11 +722,20 @@
       } else save();
     } catch (e) {}
   }
+  function showNews(cur) {
+    const el = $('#novita');
+    if (!el) return;
+    el.innerHTML = '<div class="card" role="dialog" aria-label="Novità"><h2>Novità <small class="mu num">v' + esc(cur.ver) + '</small></h2><ul>' + cur.cosa.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul><button class="pri grande" data-act="newsOk">Ok, ho capito</button></div>';
+    el.hidden = false;
+  }
+  function hideNews() { const el = $('#novita'); if (el) { el.hidden = true; el.innerHTML = ''; } }
+  document.addEventListener('click', e => { if (e.target && e.target.id === 'novita') hideNews(); });
+  document.addEventListener('keydown', e => { const el = $('#novita'); if (el && !el.hidden && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); hideNews(); } });
   function newsSheet() {
     const list = state.news || [];
     currentSheet = { type: 'news' };
     let b = list.length ? '' : '<div class="empty-note">Le novità compariranno qui al prossimo aggiornamento.</div>';
-    list.forEach(x => { b += '<div class="card"><b>Versione ' + esc(x.ver) + '</b>' + (x.il ? ' <small>· ' + P.fmtDay(x.il) + '</small>' : '') + '<ul style="margin:6px 0 0;padding-left:20px">' + x.cosa.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul></div>'; });
+    list.forEach(x => { b += '<div class="card"><b>Versione ' + esc(x.ver) + '</b>' + (x.il ? ' <small class="mu">· ' + P.fmtDay(x.il) + '</small>' : '') + '<ul style="margin:6px 0 0;padding-left:20px">' + x.cosa.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul></div>'; });
     openSheet('Novità', b);
   }
 
@@ -773,7 +796,7 @@
     b += rows.length ? rows.map(r => '<div class="row">' + r.h + '</div>').join('') : '<div class="empty-note">Oggi niente in programma. Goditi la giornata! 🐨</div>';
     if (p.rem.length) b += '<h2>Da ricordare</h2>' + p.rem.slice(0, 8).map(r => '<div class="row rem"><span class="main"><b>• ' + esc(r.text) + '</b></span></div>').join('') + (p.rem.length > 8 ? '<small class="mute">e altri ' + (p.rem.length - 8) + ' nella schermata Oggi</small>' : '');
     if (!state.settings.notify.on && pi.can && (pi.standalone || !pi.ios)) b += '<p class="mute" style="font-size:13px">Vuoi ricevere questo riepilogo come notifica ogni mattina? Attivalo in Opzioni → Avvisi.</p>';
-    b += '<div class="btns"><button class="btn" data-act="briefOk">Iniziamo! 🐨</button></div>';
+    b += '<div class="btns"><button class="pri" data-act="briefOk">Iniziamo! 🐨</button></div>';
     openSheet('Il tuo giorno', b);
   }
   function maybeBrief() {
@@ -803,31 +826,31 @@
   }
   function notifySection() {
     const n = state.settings.notify, pi = pushInfo(), l = getLink();
-    let h = '<h2>Avvisi</h2>' + tip('t_avvisi', 'Avvisi e notifiche', 'Ogni giorno, la prima volta che apri Koalendario, trovi il riepilogo della giornata. Se vuoi, puoi riceverlo anche come notifica ogni mattina.') + '<div class="card">';
+    let h = tip('t_avvisi', 'Avvisi e notifiche', 'Il riepilogo del giorno compare alla prima apertura; se vuoi arriva anche come notifica.') + '<div class="card">';
     h += '<p class="mute" style="margin:0 0 8px">Ogni giorno, alla prima apertura, vedi il riepilogo della giornata. Puoi riceverlo anche come notifica ogni mattina, all\'ora che scegli.</p>';
     const hours = '<select id="nt-hour">' + [6, 7, 8, 9, 10, 11].map(x => '<option value="' + x + '"' + (n.hour === x ? ' selected' : '') + '>alle ' + x + ':00</option>').join('') + '</select>';
     if (pi.ios && !pi.standalone) h += '<div class="notice"><span>Su iPhone le notifiche arrivano solo se Koalendario è sulla schermata Home: in Safari tocca il tasto Condividi (il quadrato con la freccia), poi «Aggiungi alla schermata Home», e apri Koalendario dall\'icona. Serve iOS 16.4 o più recente.</span></div>';
     else if (!pi.can) h += '<div class="notice"><span>Questo telefono non permette le notifiche di Koalendario (su iPhone serve iOS 16.4 o più recente). Il riepilogo all\'apertura funziona comunque.</span></div>';
     else if (!l) h += '<div class="notice"><span>Per la notifica del mattino il telefono deve essere collegato: lo trovi qui sotto, in «Collegamento».</span></div>';
     else if (window.Notification && Notification.permission === 'denied') h += '<div class="notice"><span>Le notifiche di Koalendario sono bloccate. Per riattivarle: Impostazioni del telefono → Notifiche → Koalendario → Consenti notifiche. Poi torna qui.</span></div>';
-    else if (n.on && Notification.permission === 'granted') h += '<p style="margin:6px 0"><b>Notifica del mattino attiva</b></p><label class="f" style="margin-top:4px">Quando</label>' + hours + '<div id="nt-err" class="err">' + esc(pushMsg) + '</div><div class="btns"><button class="btn ghost" data-act="pushTest">Prova adesso</button><button class="btn danger" data-act="pushOff">Spegni</button></div>';
-    else h += '<label class="f" style="margin-top:4px">Notifica del mattino</label>' + hours + '<div id="nt-err" class="err">' + esc(pushMsg) + '</div><button class="btn block" data-act="pushOn">Attiva la notifica del mattino</button>';
+    else if (n.on && Notification.permission === 'granted') h += '<p style="margin:6px 0"><b>Notifica del mattino attiva</b></p><label class="f" style="margin-top:4px">Quando</label>' + hours + '<div id="nt-err" class="err">' + esc(pushMsg) + '</div><div class="btns"><button data-act="pushTest">Prova adesso</button><button class="ko" data-act="pushOff">Spegni</button></div>';
+    else h += '<label class="f" style="margin-top:4px">Notifica del mattino</label>' + hours + '<div id="nt-err" class="err">' + esc(pushMsg) + '</div><button class="pri block" data-act="pushOn">Attiva la notifica del mattino</button>';
     h += '<p class="mute" style="margin:10px 0 0;font-size:13px">La notifica può arrivare con qualche minuto di ritardo. Avvisi poco prima di ogni sessione non sono possibili senza mandare i tuoi impegni fuori dal telefono: per le cose da ricordare usa i Promemoria nella schermata Oggi.</p></div>';
     return h;
   }
 
   function linkSection() {
     const l = getLink();
-    let h = '<h2>Collegamento</h2><div class="card"><p class="mute" style="margin:0 0 6px">Serve a far arrivare a chi sviluppa l\'app le tue idee e come usi l\'app. Non vengono mai inviati i tuoi appuntamenti né i tuoi esami.</p>';
+    let h = '<div class="card"><p class="mute" style="margin:0 0 6px">Serve a far arrivare a chi sviluppa l\'app le tue idee e come usi l\'app. Non vengono mai inviati i tuoi appuntamenti né i tuoi esami.</p>';
     if (l) {
       const when = l.last ? P.fmtDay(P.ds(new Date(l.last))) + ' alle ' + P.ts(new Date(l.last).getHours() * 60 + new Date(l.last).getMinutes()) : 'mai';
       h += '<p style="margin:10px 0 4px"><b>Collegato come «' + esc(l.name) + '»</b></p><small>Ultimo invio: ' + when + '</small>';
       if (l.error) h += '<div class="err">' + esc(l.error) + '</div>';
-      h += '<div id="f-err" class="err"></div><div class="btns"><button class="btn ghost" data-act="syncNow">Invia ora</button><button class="btn danger" data-act="disconnect">Scollega</button></div>';
+      h += '<div id="f-err" class="err"></div><div class="btns"><button data-act="syncNow">Invia ora</button><button class="ko" data-act="disconnect">Scollega</button></div>';
     } else {
       h += '<label class="f">Nome di questo telefono</label><input id="lk-name" placeholder="Es. Koala" autocomplete="off">' +
         '<label class="f">Chiave di accesso (te la dà Otto)</label><input id="lk-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Incollala qui">' +
-        '<div id="f-err" class="err"></div><button class="btn block" data-act="connect">Collega</button>';
+        '<div id="f-err" class="err"></div><button class="pri block" data-act="connect">Collega</button>';
     }
     return h + '</div>';
   }
