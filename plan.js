@@ -252,10 +252,11 @@
   };
 
   P.reconcile = (st, now) => {
-    const ni = nowInfo(now), umap = P.unitMap(st), moved = [];
+    const ni = nowInfo(now), umap = P.unitMap(st), moved = [], missed = [];
     st.sessions = st.sessions.filter(x => {
       if (x.status === 'done') return true;
       if (!umap[x.unitKey]) return false;
+      if (x.status === 'accepted' && x.date < ni.today && x.date >= P.addDays(ni.today, -3)) missed.push(x);
       const ex = st.exams.find(e => e.id === umap[x.unitKey].examId);
       if (ex && x.date >= ex.date) return false; // l'esame è stato anticipato: la sessione dopo l'esame non serve più
       if (x.date < ni.today || (x.date === ni.today && x.end <= ni.nowMin)) return false;
@@ -264,6 +265,10 @@
       return true;
     });
     const plan = P.computePlan(st, now);
+    missed.forEach(m => {
+      if (st.notices.some(n => n.id === 'sk' + m.id)) return;
+      st.notices.push({ id: 'sk' + m.id, text: '«' + P.unitLabel(umap[m.unitKey]) + '» di ' + P.fmtDay(m.date) + ' non è stata segnata come fatta: l\'ho rimessa nei prossimi spazi liberi. La data dell\'esame non cambia.', ts: Date.now() });
+    });
     moved.forEach(m => {
       if (st.notices.some(n => n.id === 'mv' + m.id)) return;
       const label = P.unitLabel(umap[m.unitKey]);
@@ -314,6 +319,23 @@
     const prefix = ex.id + '|' + t.id + '|';
     if (where === 'end') st.sessions = st.sessions.filter(x => !(x.status === 'accepted' && x.unitKey.indexOf(prefix) === 0));
     return { exam: ex, topic: t };
+  };
+  /* ordine seguito da lei: se segna come fatto un argomento mentre altri prima di lui nella stessa fase non sono ancora iniziati,
+     quell'argomento passa davanti a loro (cambia solo l'ordine di studio, mai la data dell'esame). Si chiama PRIMA di segnare il «fatto». */
+  P.adaptOrder = (st, unitKey) => {
+    const u = P.unitMap(st)[unitKey];
+    if (!u) return null;
+    const ex = st.exams.find(e => e.id === u.examId);
+    if (!ex) return null;
+    const units = P.unitsForExam(st, ex);
+    const idx = units.findIndex(x => x.key === unitKey);
+    const first = units.slice(0, idx).find(x => x.pass === u.pass && x.phaseId === u.phaseId && x.topicId !== u.topicId && !(st.progress[x.key] > 0));
+    if (!first) return null;
+    const from = ex.topics.findIndex(t => t.id === u.topicId), to = ex.topics.findIndex(t => t.id === first.topicId);
+    if (from < 0 || to < 0 || to >= from) return null;
+    const t = ex.topics.splice(from, 1)[0];
+    ex.topics.splice(to, 0, t);
+    return { exam: ex, topic: t, before: first.topicName };
   };
   P.candidateSlots = (st, sess, now, count) => {
     const ni = nowInfo(now), umap = P.unitMap(st), u = umap[sess.unitKey], len = sess.end - sess.start;

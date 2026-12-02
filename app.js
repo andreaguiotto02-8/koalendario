@@ -283,6 +283,10 @@
     openSheet('Sessione di studio', b);
   }
 
+  function noteOrder(r) {
+    if (r) state.notices.push({ id: 'ao' + P.uid(), text: 'Hai studiato «' + r.topic.name + '» prima di «' + r.before + '»: ho riordinato i prossimi giorni del piano. La data dell\'esame non cambia.', ts: Date.now() });
+  }
+
   function reorderTopic(el, where) {
     const r = P.moveTopic(state, el.dataset.ex, el.dataset.t, where);
     if (!r) { alert('Questo argomento è già ' + (where === 'end' ? 'per ultimo' : 'per primo') + '.'); return; }
@@ -383,6 +387,7 @@
     toggleUnit(el) {
       const u = ctx.plan.units[el.dataset.key];
       if (!u) return;
+      if ((state.progress[u.key] || 0) < u.minutes) noteOrder(P.adaptOrder(state, u.key));
       P.toggleUnit(state, u); save(); render();
       if (currentSheet && currentSheet.type === 'exam') examSheet(currentSheet.id, true);
     },
@@ -390,7 +395,7 @@
     topicFirst(el) { reorderTopic(el, 'start'); },
     topicLast(el) { reorderTopic(el, 'end'); },
     sesAccept() { P.accept(state, openedSess); closeSheet(); render(); },
-    sesDone() { P.markDone(state, openedSess); closeSheet(); render(); },
+    sesDone() { noteOrder(P.adaptOrder(state, openedSess.unitKey)); P.markDone(state, openedSess); closeSheet(); render(); },
     sesUn() { P.unaccept(state, openedSess.id); closeSheet(); render(); },
     sesUndo() { P.undoDone(state, openedSess.id); closeSheet(); render(); },
     sesMove() {
