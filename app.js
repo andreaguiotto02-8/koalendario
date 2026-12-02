@@ -256,6 +256,7 @@
     if (!ex.topics.length) b += '<div class="empty-note">Nessun argomento: aggiungili con «Modifica».</div>';
     ex.topics.forEach(t => {
       b += '<div class="card" style="margin-top:12px"><b>' + esc(t.name) + '</b> <small>' + (t.pages ? t.pages + ' pag. · ' : '') + (t.passes || 1) + ' passagg' + ((t.passes || 1) > 1 ? 'i' : 'io') + '</small>';
+      if (ex.topics.length > 1) b += '<div class="btns" style="margin-top:8px"><button class="btn ghost" data-act="topicFirst" data-ex="' + id + '" data-t="' + esc(t.id) + '">Studialo prima</button><button class="btn ghost" data-act="topicLast" data-ex="' + id + '" data-t="' + esc(t.id) + '">Salta per ora</button></div>';
       for (let p = 1; p <= (t.passes || 1); p++) {
         const us = units.filter(u => u.topicId === t.id && u.pass === p);
         if (!us.length) continue;
@@ -280,6 +281,16 @@
     else b += '<button class="btn ghost" data-act="sesUndo">Annulla «fatto»</button>';
     b += '</div>';
     openSheet('Sessione di studio', b);
+  }
+
+  function reorderTopic(el, where) {
+    const r = P.moveTopic(state, el.dataset.ex, el.dataset.t, where);
+    if (!r) { alert('Questo argomento è già ' + (where === 'end' ? 'per ultimo' : 'per primo') + '.'); return; }
+    state.notices.push({ id: 'tp' + P.uid(), text: where === 'end'
+      ? 'Ho messo «' + r.topic.name + '» alla fine: i prossimi giorni del piano ora partono dagli altri argomenti. La data dell\'esame non cambia.'
+      : 'Ho messo «' + r.topic.name + '» all\'inizio: i prossimi giorni del piano sono stati riordinati. La data dell\'esame non cambia.', ts: Date.now() });
+    save(); render();
+    if (currentSheet && currentSheet.type === 'exam') examSheet(currentSheet.id, true);
   }
 
   /* ---------- azioni ---------- */
@@ -376,6 +387,8 @@
       if (currentSheet && currentSheet.type === 'exam') examSheet(currentSheet.id, true);
     },
     openSession(el) { const s = ctx.plan.sessions.find(x => x.id === el.dataset.sid); if (s) sessionSheet(s); },
+    topicFirst(el) { reorderTopic(el, 'start'); },
+    topicLast(el) { reorderTopic(el, 'end'); },
     sesAccept() { P.accept(state, openedSess); closeSheet(); render(); },
     sesDone() { P.markDone(state, openedSess); closeSheet(); render(); },
     sesUn() { P.unaccept(state, openedSess.id); closeSheet(); render(); },

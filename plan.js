@@ -299,6 +299,22 @@
       st.sessions = st.sessions.filter(x => !(x.unitKey === u.key && x.status === 'accepted'));
     }
   };
+  /* salta / anticipa un argomento: cambia solo l'ordine di studio, mai la data dell'esame.
+     where = 'end' (lo salto: lo studio passa agli altri e lui torna per ultimo) oppure 'start' (lo anticipo).
+     Le sessioni confermate di altri argomenti restano dove sono; quelle di questo argomento (se saltato) si tolgono, le proposte si ricalcolano da sole. */
+  P.moveTopic = (st, examId, topicId, where) => {
+    const ex = st.exams.find(e => e.id === examId);
+    if (!ex) return null;
+    const i = ex.topics.findIndex(t => t.id === topicId);
+    if (i < 0 || ex.topics.length < 2) return null;
+    const t = ex.topics[i];
+    if ((where === 'end' && i === ex.topics.length - 1) || (where === 'start' && i === 0)) return null;
+    ex.topics.splice(i, 1);
+    if (where === 'end') ex.topics.push(t); else ex.topics.unshift(t);
+    const prefix = ex.id + '|' + t.id + '|';
+    if (where === 'end') st.sessions = st.sessions.filter(x => !(x.status === 'accepted' && x.unitKey.indexOf(prefix) === 0));
+    return { exam: ex, topic: t };
+  };
   P.candidateSlots = (st, sess, now, count) => {
     const ni = nowInfo(now), umap = P.unitMap(st), u = umap[sess.unitKey], len = sess.end - sess.start;
     const ex = u && st.exams.find(e => e.id === u.examId);
