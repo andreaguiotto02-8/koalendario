@@ -30,6 +30,10 @@
   let view = 'oggi', ctx = null, openedSess = null, slotsCache = [], currentSheet = null, ideaType = 'funzione';
   let calMonth = P.ds(new Date()).slice(0, 7), selDay = P.ds(new Date());
 
+  /* testi non ancora salvati: non si perdono cambiando scheda o app, né chiudendo per sbaglio una finestra */
+  let ideaDraft = '', formDirty = false;
+  const unsaved = () => formDirty && !!currentSheet && ['event', 'examform', 'kinds'].indexOf(currentSheet.type) >= 0;
+
   function tip(k, title, text) {
     if (state.tutorial[k]) return '';
     return '<div class="tip"><b>' + esc(title) + '</b><p>' + esc(text) + '</p><button data-act="tipOk" data-k="' + k + '">Ho capito</button></div>';
@@ -132,7 +136,7 @@
     let h = tip('t_idee', 'Idee e problemi', 'Scrivi cosa vorresti, cosa cambieresti o cosa non va.');
     h += '<h1>Idee e problemi</h1>' + (getLink() ? '' : '<div class="notice"><span>Questo telefono non è ancora collegato: le tue idee restano qui finché non lo colleghi da Opzioni → Collegamento.</span></div>') + '<div class="chips" id="ideaTypes">';
     [['funzione', 'Funzione nuova'], ['cambio', 'Cambiare qualcosa'], ['problema', 'Problema']].forEach(t => { h += '<button class="chip' + (ideaType === t[0] ? ' on' : '') + '" data-act="ideaType" data-t="' + t[0] + '">' + t[1] + '</button>'; });
-    h += '</div><label class="f">Scrivi qui</label><textarea id="idea-text" placeholder="Es. Vorrei vedere una vista settimanale…"></textarea><div id="f-err" class="err"></div><button class="pri block" data-act="ideaSend">Invia</button>';
+    h += '</div><label class="f">Scrivi qui</label><textarea id="idea-text" placeholder="Es. Vorrei vedere una vista settimanale…">' + esc(ideaDraft) + '</textarea><div id="f-err" class="err"></div><button class="pri block" data-act="ideaSend">Invia</button>';
     if (state.notes.length) {
       h += '<h2>Quello che hai scritto</h2>';
       state.notes.slice().reverse().forEach(n => {
@@ -194,7 +198,7 @@
     el.classList.add('open'); document.body.classList.add('lock');
     if (keep) el.querySelector('.pb').scrollTop = st;
   }
-  function closeSheet() { const el = $('#sheet'); el.classList.remove('open'); el.innerHTML = ''; document.body.classList.remove('lock'); currentSheet = null; }
+  function closeSheet() { const el = $('#sheet'); el.classList.remove('open'); el.innerHTML = ''; document.body.classList.remove('lock'); currentSheet = null; formDirty = false; }
   const setErr = m => { const e = $('#f-err'); if (e) e.textContent = m; };
 
   function eventSheet(id, date, draft, od) {
@@ -202,6 +206,7 @@
     const d0 = date || ctx.today;
     const e = draft || ev || { title: '', kind: 'app', date: d0, start: '10:00', end: '11:00', allDay: false, repeat: 'none', days: [P.wd(d0)], until: '' };
     const days = e.days && e.days.length ? e.days : [P.wd(e.date)];
+    if (!draft) formDirty = false;
     currentSheet = { type: 'event', id: id, date: date, od: od };
     openSheet(id ? 'Modifica appuntamento' : 'Nuovo appuntamento',
       (id && od ? '<button class="' + (isDone(id, od) ? '' : 'pri ') + 'block" data-act="evDoneSheet" data-id="' + id + '" data-d="' + od + '">' + (isDone(id, od) ? 'Annulla «fatto»' : '✓ Segna come fatto') + (e.repeat && e.repeat !== 'none' ? ' (' + P.fmtDay(od) + ')' : '') + '</button>' : '') + tip('t_event2', 'Come si usa', 'Per il lavoro scegli «Ogni settimana» e i giorni: lo studio va negli altri momenti. Se copri una sessione confermata, la sposto io.') +
@@ -238,6 +243,7 @@
   function examForm(id) {
     const ex = id ? examById(id) : null;
     const e = ex || { name: '', date: '', topics: [], phases: null };
+    formDirty = false;
     currentSheet = { type: 'examform', id: id };
     openSheet(id ? 'Modifica esame' : 'Nuovo esame',
       tip('t_examform2', 'Come si compila', 'Nome e data bastano. Gli argomenti puoi farli leggere da un file (PDF o testo) o scriverli tu. «Passaggi» = quante volte ripassi un argomento.') +
@@ -311,7 +317,7 @@
     news() { newsSheet(); },
     newsOk() { hideNews(); },
     dismiss(el) { state.notices = state.notices.filter(n => n.id !== el.dataset.id); render(); },
-    closeSheet() { closeSheet(); },
+    closeSheet() { if (unsaved() && !confirm('Chiudere senza salvare?')) return; closeSheet(); },
     calPrev() { const p = calMonth.split('-').map(Number); const d = new Date(p[0], p[1] - 2, 1); calMonth = P.ds(d).slice(0, 7); render(); },
     calNext() { const p = calMonth.split('-').map(Number); const d = new Date(p[0], p[1], 1); calMonth = P.ds(d).slice(0, 7); render(); },
     selDay(el) { selDay = el.dataset.d; render(); },
@@ -319,7 +325,7 @@
     editEvent(el) { eventSheet(el.dataset.id, null, null, el.dataset.d); },
     evDone(el) { setDone(el.dataset.id, el.dataset.d, !isDone(el.dataset.id, el.dataset.d)); render(); },
     evDoneSheet(el) { setDone(el.dataset.id, el.dataset.d, !isDone(el.dataset.id, el.dataset.d)); closeSheet(); render(); },
-    toggleDay(el) { el.classList.toggle('on'); },
+    toggleDay(el) { el.classList.toggle('on'); formDirty = true; },
     pickFile() { const f = $('#f-file'); if (f) f.click(); },
     kindColor(el) { const k = KINDS().find(x => x.id === el.dataset.id); if (k) { k.c = el.dataset.c; save(); kindsSheet(currentSheet.st, true); } },
     kindAdd() { const id = 'k' + P.uid(); KINDS().push({ id: id, name: 'Nuovo tipo', c: SWATCHES[KINDS().length % SWATCHES.length] }); currentSheet.st.added = id; save(); kindsSheet(currentSheet.st); const pb = document.querySelector('#sheet .pb'); if (pb) pb.scrollTop = pb.scrollHeight; },
@@ -351,7 +357,7 @@
     editExam(el) { examForm(el.dataset.id); },
     openExam(el) { examSheet(el.dataset.id); },
     addTopicRow() { $('#f-topics').insertAdjacentHTML('beforeend', topicRow({ id: '', name: '', pages: '', passes: 1 })); },
-    delTopicRow(el) { el.closest('.trow').remove(); },
+    delTopicRow(el) { el.closest('.trow').remove(); formDirty = true; },
     bulkAdd() {
       const lines = $('#f-bulk').value.split('\n').map(l => l.trim()).filter(Boolean);
       if (!lines.length) return;
@@ -424,7 +430,7 @@
       const t = $('#idea-text').value.trim();
       if (!t) return setErr('Scrivi qualcosa prima di inviare.');
       state.notes.push({ id: P.uid(), type: ideaType, text: t, ts: Date.now(), status: 'nuova' });
-      render(); sync(true);
+      ideaDraft = ''; render(); sync(true);
     },
     remAdd() {
       const inp = $('#rem-text');
@@ -528,6 +534,11 @@
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target && e.target.id === 'rem-text' && !e.isComposing) { e.preventDefault(); state.usage.actions.remAdd = (state.usage.actions.remAdd || 0) + 1; A.remAdd(); }
   });
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'idea-text') ideaDraft = t.value;
+    else if (currentSheet && (currentSheet.type === 'event' || currentSheet.type === 'examform') && t.id !== 'f-file' && t.value !== '__kinds') formDirty = true;
+  });
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset && t.dataset.s) {
@@ -594,6 +605,7 @@
       if (!box) return;
       Array.prototype.forEach.call(box.querySelectorAll('.trow'), row => { if (!row.querySelector('.t-name').value.trim()) row.remove(); });
       r.topics.forEach(t => box.insertAdjacentHTML('beforeend', topicRow({ id: '', name: t.name, pages: t.pages, passes: 1 })));
+      formDirty = true;
       const n = r.topics.length, what = { segnalibri: 'dall\'indice del file', titoli: 'dai titoli del file' }[r.mode];
       say(what ? 'Ho trovato ' + n + ' argomenti ' + what + ' (' + r.total + ' pagine). Controlla l\'elenco qui sotto: puoi correggere i nomi, le pagine o togliere righe.' : 'Non ho trovato titoli chiari, quindi ho diviso il file in blocchi di 20 pagine (' + r.total + ' in tutto). Puoi rinominarli o cambiarli.');
       box.scrollIntoView({ block: 'nearest' });
@@ -858,7 +870,7 @@
   /* ---------- aggiornamento automatico ---------- */
   let lastCheck = 0;
   async function checkUpdate() {
-    if (Date.now() - lastCheck < 4000) return;
+    if (unsaved() || Date.now() - lastCheck < 4000) return;
     lastCheck = Date.now();
     try {
       const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
