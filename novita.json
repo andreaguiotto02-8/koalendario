@@ -1,4 +1,5 @@
 [
+ {"ver":"1.11.0","il":"2026-12-08","cosa":["Ora appuntamenti, esami e promemoria hanno una copia di sicurezza in un archivio privato (serve il telefono collegato).","Se cambi telefono: Opzioni → Collegamento, stesso nome, poi «Riprendi la copia»."]},
  {"ver":"1.10.1","il":"2026-12-03","cosa":["L'idea che stai scrivendo non si cancella più se cambi scheda o app.","Se chiudi per sbaglio un esame o un appuntamento non salvato, ora ti chiedo conferma."]},
  {
   "ver": "1.10.0",

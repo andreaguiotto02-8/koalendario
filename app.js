@@ -470,6 +470,18 @@
       if (l && l.error) { const m = l.error; setLink(null); return setErr(m); }
       render();
     },
+    async restoreAgenda() {
+      const link = getLink(); if (!link) return;
+      setErr('Cerco la copia…');
+      try {
+        const r = await fetch('https://api.github.com/repos/' + DATA_REPO + '/contents/devices/' + link.slug + '/agenda.json?t=' + Date.now(), { headers: { Authorization: 'Bearer ' + link.key, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+        if (r.status === 404) return setErr('Non c’è ancora una copia per «' + link.name + '».');
+        if (!r.ok) return setErr('Non riesco a leggere la copia (errore ' + r.status + ').');
+        const c = await r.json();
+        if (!confirm('Riprendere la copia del ' + P.fmtDay(P.ds(new Date(c.salvata))) + '? Prende il posto di quello che c’è ora su questo telefono.')) return setErr('');
+        state = P.migrate(Object.assign({}, state, c.stato)); save(); render();
+      } catch (e) { setErr('Non riesco a collegarmi: controlla la connessione.'); }
+    },
     async syncNow() { setErr('Invio…'); await sync(true); render(); },
     disconnect() { if (!confirm('Scollegare questo telefono?')) return; setLink(null); render(); },
     offDay(el) {
@@ -657,6 +669,16 @@
     const r = await fetch(url, { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, h), body: JSON.stringify(body) });
     if (!r.ok) throw { status: r.status };
   }
+  /* copia di sicurezza dell'agenda nell'archivio privato: solo se cambiata e mai se vuota (telefono nuovo) */
+  const AGENDA = ['events', 'exams', 'sessions', 'progress', 'reminders', 'evDone', 'settings'];
+  async function saveAgenda(link) {
+    if (!state.events.length && !state.exams.length && !state.reminders.length) return;
+    const stato = {}; AGENDA.forEach(k => { if (state[k] !== undefined) stato[k] = state[k]; });
+    const j = JSON.stringify(stato), ah = j.length + ':' + hash(j);
+    if (link.ah === ah) return;
+    await ghPut(link, 'devices/' + link.slug + '/agenda.json', { salvata: new Date().toISOString(), stato: stato }, 'Copia agenda ' + link.name);
+    link.ah = ah;
+  }
   let syncing = false;
   async function sync(force) {
     const link = getLink();
@@ -669,6 +691,7 @@
       /* le note si inviano solo se sono cambiate: ogni invio fa partire la lettura automatica */
       const nj = JSON.stringify(state.notes), nh = nj.length + ':' + hash(nj);
       if (link.nh !== nh) { await ghPut(link, base + 'notes.json', { device: link.name, notes: state.notes }, 'Idee e problemi ' + link.name); link.nh = nh; }
+      await saveAgenda(link);
       if (state.settings.notify.on && state.settings.notify.dirty) await pushSave(link);
       link.last = Date.now(); link.error = '';
       await fetchReplies(link);
@@ -853,12 +876,12 @@
 
   function linkSection() {
     const l = getLink();
-    let h = '<div class="card"><p class="mute" style="margin:0 0 6px">Serve a far arrivare a chi sviluppa l\'app le tue idee e come usi l\'app. Non vengono mai inviati i tuoi appuntamenti né i tuoi esami.</p>';
+    let h = '<div class="card"><p class="mute" style="margin:0 0 6px">Serve a far arrivare a chi sviluppa l\'app le tue idee e come usi l\'app. Salva anche una copia di sicurezza di appuntamenti, esami e promemoria in un archivio privato, così non si perdono se cambi telefono.</p>';
     if (l) {
       const when = l.last ? P.fmtDay(P.ds(new Date(l.last))) + ' alle ' + P.ts(new Date(l.last).getHours() * 60 + new Date(l.last).getMinutes()) : 'mai';
       h += '<p style="margin:10px 0 4px"><b>Collegato come «' + esc(l.name) + '»</b></p><small>Ultimo invio: ' + when + '</small>';
       if (l.error) h += '<div class="err">' + esc(l.error) + '</div>';
-      h += '<div id="f-err" class="err"></div><div class="btns"><button data-act="syncNow">Invia ora</button><button class="ko" data-act="disconnect">Scollega</button></div>';
+      h += '<div id="f-err" class="err"></div><div class="btns"><button data-act="syncNow">Invia ora</button><button data-act="restoreAgenda">Riprendi la copia</button><button class="ko" data-act="disconnect">Scollega</button></div>';
     } else {
       h += '<label class="f">Nome di questo telefono</label><input id="lk-name" placeholder="Es. Koala" autocomplete="off">' +
         '<label class="f">Chiave di accesso (te la dà Otto)</label><input id="lk-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Incollala qui">' +
