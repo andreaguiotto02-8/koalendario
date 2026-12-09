@@ -18,14 +18,19 @@
 <body>
 <div id="app"></div>
 <div id="sheet"></div>
-<div id="novita" class="velo" hidden></div>
+<div class="vela" id="tutorial" hidden><div class="fg" role="dialog" aria-label="Come funziona">
+  <div class="ico" id="t-ico"></div><h2 id="t-tit"></h2><p id="t-txt"></p>
+  <div class="punti" id="t-punti"></div>
+  <button class="pri" id="t-avanti">Avanti</button><button class="sec" id="t-salta">Salta</button>
+</div></div>
+<div id="toast" hidden><span id="toast-t"></span><button id="toast-annulla">Annulla</button></div>
 <div id="upd" hidden>Aggiorno Koalendario…</div>
 <script>
 (function(){
   function go(v){
     window.APP_VERSION=v;
     var l=document.createElement('link');l.rel='stylesheet';l.href='style.css?v='+v;document.head.appendChild(l);
-    ['plan.js','topics.js','app.js'].forEach(function(f){var s=document.createElement('script');s.src=f+'?v='+v;s.async=false;document.body.appendChild(s);});
+    ['uso.js','plan.js','topics.js','app.js'].forEach(function(f){var s=document.createElement('script');s.src=f+'?v='+v;s.async=false;document.body.appendChild(s);});
   }
   var last='0';
   try{last=localStorage.getItem('koal.ver')||'0';}catch(e){}

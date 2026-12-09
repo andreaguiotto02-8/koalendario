@@ -1,6 +1,31 @@
 [
- {"ver":"1.11.0","il":"2026-12-08","cosa":["Ora appuntamenti, esami e promemoria hanno una copia di sicurezza in un archivio privato (serve il telefono collegato).","Se cambi telefono: Opzioni → Collegamento, stesso nome, poi «Riprendi la copia»."]},
- {"ver":"1.10.1","il":"2026-12-03","cosa":["L'idea che stai scrivendo non si cancella più se cambi scheda o app.","Se chiudi per sbaglio un esame o un appuntamento non salvato, ora ti chiedo conferma."]},
+ {
+  "ver": "1.12.0",
+  "il": "2026-12-10",
+  "cosa": [
+   "Nuova barra in basso: Home, Calendario, Esami, Altro.",
+   "Home: la tua giornata, il tasto per aggiungere un appuntamento, il prossimo esame e i promemoria.",
+   "Idee, Novità e Impostazioni (le vecchie Opzioni) ora sono sotto «Altro».",
+   "«Il tuo giorno» non si apre più come finestra: è la Home stessa.",
+   "Dopo ogni salvataggio puoi toccare «Annulla». «Come funziona» è sempre in Altro."
+  ]
+ },
+ {
+  "ver": "1.11.0",
+  "il": "2026-12-08",
+  "cosa": [
+   "Ora appuntamenti, esami e promemoria hanno una copia di sicurezza in un archivio privato (serve il telefono collegato).",
+   "Se cambi telefono: Opzioni → Collegamento, stesso nome, poi «Riprendi la copia»."
+  ]
+ },
+ {
+  "ver": "1.10.1",
+  "il": "2026-12-03",
+  "cosa": [
+   "L'idea che stai scrivendo non si cancella più se cambi scheda o app.",
+   "Se chiudi per sbaglio un esame o un appuntamento non salvato, ora ti chiedo conferma."
+  ]
+ },
  {
   "ver": "1.10.0",
   "il": "2026-12-02",
