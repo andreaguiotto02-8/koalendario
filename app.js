@@ -1,6 +1,8 @@
 (function () {
   'use strict';
   const P = window.Plan, VER = window.APP_VERSION || '?';
+  /* chiede al telefono di non togliere i dati da solo quando manca spazio (nessuna finestra) */
+  if (!/firefox/i.test(navigator.userAgent)) try { navigator.storage.persist().catch(() => {}); } catch (e) {}
   /* misura minima e anonima (d03): solo nomi di schermate e tasti, mai testi, date o cifre. Se manca uso.js non succede niente */
   const NOP = () => {};
   const Uso = window.Uso || { init: NOP, invia: NOP, schermata: NOP, tasto: NOP, inizia: NOP, ok: NOP, abbandono: NOP, errore: NOP };
